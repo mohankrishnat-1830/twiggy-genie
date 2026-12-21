@@ -1,3 +1,4 @@
+import { catalogueVersion } from '../data/catalogue.js'
 import { z } from 'zod'
 import { parse, check, diet, allergens, save, sql, emptyState, random } from './store.js'
 import { browse, cart, byId, tighten } from './policy.js'
@@ -16,6 +17,11 @@ const rest = {
   cuisine: str,
   rating: num,
   open: bool,
+  is_open: bool,
+  open_hours: str,
+  lat: num,
+  lng: num,
+  price_band: int,
   distance_km: num,
   travel_minutes: int,
 }
@@ -26,6 +32,10 @@ const dish = {
   price: int,
   prep_minutes: int,
   spice: int,
+  spice_level: int,
+  rating: num,
+  veg_type: z.enum(['veg', 'egg', 'nonveg']),
+  jain_friendly: bool,
   veg: bool,
   jain: bool,
   kind: z.enum(['veg', 'egg', 'nonveg']),
@@ -65,6 +75,7 @@ const filters = {
   ...constraints,
   veg: optional(bool),
   query: optional(str),
+  dish_only: optional(bool),
   max_price: optional(int.min(0)),
   min_spice: optional(int.min(0).max(5)),
   max_spice: optional(int.min(0).max(5)),
@@ -220,14 +231,21 @@ function receipt(row, now = Date.now()) {
 export async function history(u, limit = 20) {
   const { results } = await sql(
     u.db,
-    'SELECT * FROM orders WHERE user_id=? ORDER BY placed DESC LIMIT ?',
+    "SELECT * FROM orders WHERE user_id=? AND json_extract(receipt, '$.catalogue')=? ORDER BY placed DESC LIMIT ?",
     u.id,
+    catalogueVersion,
     limit,
   ).all()
   return results.map((r) => receipt(r))
 }
 async function findOrder(u, id) {
-  const row = await sql(u.db, 'SELECT * FROM orders WHERE id=? AND user_id=?', id, u.id).first()
+  const row = await sql(
+    u.db,
+    "SELECT * FROM orders WHERE id=? AND user_id=? AND json_extract(receipt, '$.catalogue')=?",
+    id,
+    u.id,
+    catalogueVersion,
+  ).first()
   check(row, 'ORDER', 'No order found for this account.', 404)
   return receipt(row)
 }
@@ -279,7 +297,12 @@ tool(
     const order = {
       id: crypto.randomUUID(),
       placed: Date.now(),
-      receipt: { cart: current, address: u.profile.address, city: u.profile.city },
+      receipt: {
+        catalogue: catalogueVersion,
+        cart: current,
+        address: u.profile.address,
+        city: u.profile.city,
+      },
     }
     u.state = emptyState()
     await save(u, order)
@@ -315,11 +338,12 @@ tool(
     const time = Date.now()
     const res = await sql(
       u.db,
-      'UPDATE orders SET cancelled=? WHERE id=? AND user_id=? AND cancelled IS NULL AND placed>?',
+      "UPDATE orders SET cancelled=? WHERE id=? AND user_id=? AND cancelled IS NULL AND placed>? AND json_extract(receipt, '$.catalogue')=?",
       time,
       a.order_id,
       u.id,
       time - STEP * 2,
+      catalogueVersion,
     ).run()
     const order = await findOrder(u, a.order_id)
     check(res.meta.changes === 1, 'TOO_LATE', 'Only placed or accepted orders can be cancelled.', 409)

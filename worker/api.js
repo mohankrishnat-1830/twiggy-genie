@@ -16,8 +16,8 @@ import { invoke, history } from './tools.js'
 import { mcp, humanError } from './mcp.js'
 import { group } from './group.js'
 import { converse } from './genie.js'
-import { cart } from './policy.js'
-import { cities } from '../data/catalogue.js'
+import { cart, restaurants, dishes, shortcuts } from './policy.js'
+import { cities, catalogueVersion } from '../data/catalogue.js'
 
 const json = (data, status = 200, headers = {}) => Response.json(data, { status, headers })
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -117,7 +117,7 @@ function query(url) {
   for (const [k, v] of url.searchParams) {
     if (['min_rating', 'max_price', 'max_eta_minutes', 'min_spice', 'max_spice', 'limit'].includes(k))
       result[k] = Number(v)
-    else if (['include_closed', 'veg'].includes(k))
+    else if (['include_closed', 'veg', 'dish_only'].includes(k))
       result[k] = v === 'true' ? true : v === 'false' ? false : v
     else if (k === 'exclude_allergens') result[k] = v.split(',')
     else result[k] = v
@@ -135,7 +135,14 @@ async function route(req, db) {
     check(inspector, 'ORIGIN', 'Origin denied.', 403)
   }
   if (key === 'GET /api/health')
-    return json({ ok: true, service: 'twiggy-genie', data: 'synthetic', cities: Object.keys(cities) })
+    return json({
+      ok: true,
+      service: 'twiggy-genie',
+      data: catalogueVersion,
+      restaurants: restaurants.length,
+      dishes: dishes.length,
+      cities: Object.keys(cities),
+    })
   check(Number(req.headers.get('content-length') || 0) <= 32768, 'SIZE', 'Request too large.', 413)
   if (path === '/mcp') {
     if (method === 'OPTIONS') return new Response(null, { status: 204 })
@@ -181,6 +188,7 @@ async function route(req, db) {
   if (key === 'GET /api/me')
     return json({
       email: u.email,
+      ...shortcuts(u.profile),
       profile: u.profile,
       cart: cart(u.profile, u.state),
       cities,

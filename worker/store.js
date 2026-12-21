@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { cities, cityName } from '../data/catalogue.js'
+import { cities, cityName, catalogueVersion } from '../data/catalogue.js'
 export function check(condition, code, message, status = 400) {
   if (!condition) throw Object.assign(new Error(message), { code, status })
 }
@@ -35,7 +35,12 @@ export function makeProfile(input) {
   return { ...p, city, address: p.address || area, lat: p.lat ?? lat, lon: p.lon ?? lon }
 }
 export function emptyState() {
-  return { lines: [], filters: {}, preview: null, chat: {} }
+  return { catalogue: catalogueVersion, lines: [], filters: {}, preview: null, chat: {} }
+}
+export function readState(raw) {
+  const state = JSON.parse(raw)
+  // Keep accounts and profile data. A stale approval must never price a new menu.
+  return state.catalogue === catalogueVersion ? state : emptyState()
 }
 const bytes = (s) => new TextEncoder().encode(s)
 const hex = (b) => Array.from(new Uint8Array(b), (v) => v.toString(16).padStart(2, '0')).join('')
@@ -144,7 +149,7 @@ export async function authenticate(db, req, bearerOnly = false) {
     key,
     id: row.id,
     email: row.email,
-    state: JSON.parse(row.state),
+    state: readState(row.state),
     profile: JSON.parse(row.profile),
     revision: row.revision,
   }
@@ -232,7 +237,7 @@ export async function platformUser(db, subject) {
     db,
     id,
     profile: JSON.parse(row.profile),
-    state: JSON.parse(row.state),
+    state: readState(row.state),
     revision: row.revision,
   }
 }

@@ -54,7 +54,25 @@ export function safe(d, p, f = {}) {
   const block = expands([...p.allergens, ...(f.exclude_allergens || [])])
   // An unrecognised declared allergy cannot be verified against this dataset.
   for (const item of block) if (!known.has(item)) return false
-  return !d.allergens.some((a) => block.has(a))
+  if (!block.size) return true
+  for (const a of expands(d.allergens)) if (block.has(a)) return false
+  return true
+}
+// Show only categories a guest can actually order in this city.
+export function shortcuts(p) {
+  const available = restaurants.filter((r) => r.city === p.city && r.open)
+  const options = available
+    .flatMap((r) => menus.get(r.id))
+    .filter((d) => d.price <= p.budget && safe(d, p))
+  const picks = [
+    ['paneer', ['Paneer']],
+    ['biryani', ['Biryani', 'Fried Rice', 'Rice']],
+    ['dosa', ['Dosa']],
+  ].flatMap(([image, names]) => {
+    const label = names.find((n) => options.some((d) => d.name.includes(n)))
+    return label ? [{ image, label }] : []
+  })
+  return { picks, cuisines: [...new Set(available.map((r) => r.cuisine))].sort() }
 }
 const radians = (a) => (a * Math.PI) / 180
 export function distance(p, r) {
@@ -76,13 +94,21 @@ export function info(p, r) {
     area: r.area,
     rating: +r.rating.toFixed(1),
     open: r.open,
+    is_open: r.is_open,
+    open_hours: r.open_hours,
+    price_band: r.price_band,
+    lat: r.lat,
+    lng: r.lng,
     distance_km,
     travel_minutes: Math.max(1, Math.ceil((distance_km * 60) / 20)),
   }
 }
+// Some restaurant names contain dish words from unrelated cuisines.
+const dishNames = [...new Set(dishes.map((d) => norm(d.name)))]
 export function browse(p, f = {}, menu = false) {
   if (f.city) check(cityName(f.city) === p.city, 'CITY', 'Update your profile to change delivery city.')
   const query = norm(f.query || '')
+  const dishQuery = f.dish_only || (query && dishNames.some((name) => name.includes(query)))
   const results = []
   for (const r of restaurants) {
     if (
@@ -94,7 +120,7 @@ export function browse(p, f = {}, menu = false) {
     if (f.cuisine && !norm(r.cuisine).includes(norm(f.cuisine))) continue
     const summary = info(p, r)
     if (summary.rating < (f.min_rating ?? 0)) continue
-    const match = norm(r.name).includes(query)
+    const match = !dishQuery && (norm(r.name).includes(query) || norm(r.cuisine).includes(query))
     const items = menus
       .get(r.id)
       .filter(
@@ -110,7 +136,11 @@ export function browse(p, f = {}, menu = false) {
     if (!menu && !items.length) continue
     const sort = f.sort || 'rating'
     items.sort((a, b) =>
-      sort === 'price' ? a.price - b.price : sort === 'eta' ? a.eta_minutes - b.eta_minutes : 0,
+      sort === 'price'
+        ? a.price - b.price
+        : sort === 'eta'
+          ? a.eta_minutes - b.eta_minutes
+          : b.rating - a.rating || a.price - b.price,
     )
     results.push({
       ...summary,

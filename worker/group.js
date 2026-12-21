@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { check, digest, parse, random, save, sql } from './store.js'
+import { check, digest, parse, random, save, sql, readState } from './store.js'
 import { cart, safe } from './policy.js'
 import { invoke } from './tools.js'
 
@@ -31,8 +31,8 @@ export async function group(u, action, body) {
     await digest(data.secret),
   ).first()
   check(row, 'LINK', 'This invitation is no longer active.', 404)
-  const owner = { ...row, db: u.db, state: JSON.parse(row.state), profile: JSON.parse(row.profile) }
-  check(owner.state.group.expires > Date.now(), 'LINK', 'This invitation expired.', 410)
+  const owner = { ...row, db: u.db, state: readState(row.state), profile: JSON.parse(row.profile) }
+  check(owner.state.group?.expires > Date.now(), 'LINK', 'This invitation expired.', 410)
   const c = cart(owner.profile, owner.state)
   const menu = await invoke(owner, 'get_menu', {
     restaurant_id: c.restaurant.id,

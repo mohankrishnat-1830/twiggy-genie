@@ -19,7 +19,13 @@ function clean(obj) {
 const times = () => Number(new Date(Date.now() + 19800000).getUTCHours())
 function byTime() {
   const h = times()
-  return h < 11 ? 'idli' : h < 16 ? 'thali' : h < 19 ? 'samosa' : 'biryani'
+  return h < 11
+    ? /idli|upma|dosa|paratha/
+    : h < 16
+      ? /thali|rice|salad|khichdi/
+      : h < 19
+        ? /chaat|puri|pav|vada/
+        : /biryani|paneer|chicken|dal/
 }
 export async function converse(u, input, emit, fromBrowser = false) {
   const { message = '', edit } = input
@@ -219,21 +225,42 @@ export async function converse(u, input, emit, fromBrowser = false) {
     return ask('Which of those options would you like me to check first?', {
       filters: clean(plan.filters),
     })
-  if (!swap && !plan.meaningful && !plan.browse) {
-    return ask('What sounds good today — biryani, pizza or a dosa?', { filters: clean(plan.filters) })
-  }
+
   const filters = tighten(tighten(u.state.filters, prior.filters || {}), plan.filters)
+  if (plan.unknownRestaurant)
+    return ask(
+      'I couldn’t find “' +
+        plan.unknownRestaurant +
+        '” in ' +
+        u.profile.city +
+        '. Which restaurant should I check instead?',
+      { filters },
+    )
+  if (plan.unsupportedFood)
+    return ask(
+      'I couldn’t find ' + plan.unsupportedFood + ' on these menus. What other dish would you like?',
+      { filters },
+    )
+  if (!swap && plan.suggestion)
+    return ask('Did you mean ' + plan.suggestion + '? Please name the dish to continue.', { filters })
+  if (!swap && !plan.meaningful && !plan.browse)
+    return ask('What kind of food are you in the mood for?', { filters })
   const search = clean({
     ...plan.search,
     diet: filters.diet,
     exclude_allergens: filters.exclude_allergens,
     max_eta_minutes: filters.max_eta_minutes,
   })
-  if (!search.query && !search.cuisine && !swap) {
-    if (/\bbreakfast\b/.test(s)) search.query = 'idli'
-    else if (/\b(lunch|dinner)\b/.test(s)) search.query = 'thali'
-    else if (/\b(surprise|time of day|right now|kuch bhi)\b/.test(s)) search.query = byTime()
-  }
+  const preference = /\bbreakfast\b/.test(s)
+    ? /idli|vada|upma|paratha|dosa/
+    : /\b(surprise|time of day|right now|kuch bhi)\b/.test(s)
+      ? byTime()
+      : null
+  const meal =
+    !plan.query &&
+    !plan.search.cuisine &&
+    !plan.restaurant &&
+    /\b(breakfast|dinner|lunch|meal|food|khana)\b/.test(s)
   if (swap) {
     const replacement = s
       .split(/\b(?:for|with|to|instead of)\b/)
@@ -241,6 +268,8 @@ export async function converse(u, input, emit, fromBrowser = false) {
       .trim()
     const target = replacement === s ? null : understand(replacement)
     search.query = target?.query || undefined
+    search.dish_only = search.query ? true : undefined
+    search.cuisine = target?.search.cuisine
     if (/less spicy|milder|mild/.test(s)) {
       if (old.spice === 0)
         return ask('That dish is already at zero spice. What else would you like to change?')
@@ -257,25 +286,50 @@ export async function converse(u, input, emit, fromBrowser = false) {
   const choices = restaurants.filter(
     (r) =>
       (!plan.restaurant || r.name === plan.restaurant) &&
+      (!meal || r.cuisine !== 'Desserts') &&
       (!current?.restaurant || r.id === current.restaurant.id),
   )
+  // A learned cuisine is a preference within eligible results, never a substitute.
+  if (!swap && plan.rankedCuisine && search.sort === 'rating' && !search.cuisine)
+    choices.sort(
+      (a, b) => Number(b.cuisine === plan.rankedCuisine) - Number(a.cuisine === plan.rankedCuisine),
+    )
   const options = []
   for (const r of choices) {
     for (const d of r.items) {
       if ((swap && old.id === d.id) || options.some((o) => o.name === d.name)) continue
       if (search.query && !norm(d.name).includes(search.query)) continue
-      if (plan.exact && !swap && norm(d.name) !== plan.exact) continue
       if (plan.filters.diet === 'nonveg' && d.kind !== 'nonveg') continue
       options.push({ ...d, restaurant: r.name })
     }
   }
-  const missing = () =>
-    ask(
-      'I couldn’t find a match within your diet, allergies, time and ₹' +
-        maximum +
-        ' limit. Which other dish should I try?',
+  if (plan.light) options.sort((a, b) => a.spice - b.spice || a.prep_minutes - b.prep_minutes)
+  if (preference)
+    options.sort((a, b) => Number(preference.test(norm(b.name))) - Number(preference.test(norm(a.name))))
+  const missing = () => {
+    const subject = [
+      quantity > 1 ? quantity : '',
+      search.query || search.cuisine || 'a dish',
+      plan.restaurant ? 'at ' + plan.restaurant : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+    const detail =
+      'I couldn’t find ' +
+      subject +
+      ' in ' +
+      u.profile.city +
+      ' within your diet, allergies, delivery time and ₹' +
+      maximum +
+      ' total limit. '
+    return ask(
+      detail +
+        (quantity > 1
+          ? 'Would you like a smaller quantity or a different dish?'
+          : 'Which other dish should I try?'),
       { filters },
     )
+  }
   if (!options.length) return missing()
   if (!swap && (plan.browse || (!plan.query && plan.restaurant))) {
     const shown = options.slice(0, 3)

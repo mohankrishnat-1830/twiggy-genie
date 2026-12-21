@@ -1,149 +1,49 @@
 import { dishes, norm, restaurants } from './policy.js'
-// Small word and character n-gram intent model. It can propose a search or a
-// question. It has no authority to confirm, cancel, change profiles or place.
-const examples = {
-  explore: [
-    'show suggestions',
-    'what do you recommend',
-    'list restaurants near me',
-    'show me options',
-    'which places deliver',
-    'what is available',
-    'can i see a menu',
-    'what are my choices',
-    'help me choose',
-    'show me dishes',
-    'suggest something',
-    'kya milega',
-    'kuch dikhao',
-    'recommend a meal',
-  ],
-  order: [
-    'order this for me',
-    'i want to eat',
-    'i would like',
-    'get me some food',
-    'something tasty please',
-    'can you bring me',
-    'please add to my cart',
-    'surprise me',
-    'i need a meal',
-    'send some',
-    'i am craving',
-    'mujhe khana chahiye',
-    'manga do',
-    'kuch khana hai',
-    'ek plate dena',
-  ],
-  unclear: [
-    'hi there',
-    'hello genie',
-    'i am hungry',
-    'help',
-    'hey',
-    'what can you do',
-    'can you help me',
-    'not sure',
-    'i want food',
-    'hungry',
-    'bhook lagi hai',
-  ],
-}
-function features(s) {
-  return s
-    .split(/\s+/)
-    .flatMap((w) => [
-      w,
-      w,
-      ...Array.from({ length: Math.max(0, w.length - 2) }, (_, i) => '#' + w.slice(i, i + 3)),
-    ])
-}
-function train() {
-  const vocabulary = new Set(),
-    model = []
-  for (const [name, phrases] of Object.entries(examples)) {
-    const counts = new Map()
-    let n = 0
-    for (const term of phrases.flatMap(features)) {
-      counts.set(term, (counts.get(term) || 0) + 1)
-      vocabulary.add(term)
-      n++
-    }
-    model.push({ name, n, counts })
-  }
-  return (s) => {
-    const words = features(s).filter((t) => vocabulary.has(t))
-    if (!words.length) return 'unclear'
-    const scores = model.map((m) => [
-      m.name,
-      words.reduce((sum, t) => sum + Math.log(((m.counts.get(t) || 0) + 1) / (m.n + vocabulary.size)), 0),
-    ])
-    return scores.sort((a, b) => b[1] - a[1])[0][0]
+import { baseName, predict } from '../data/ranker.js'
+import model from '../data/model.json' with { type: 'json' }
+
+// Learn the menu vocabulary directly from the same v1 dish names used at training.
+// Longest matching phrases preserve requests like "chicken biryani" and variants.
+const simplify = (name) =>
+  norm(name)
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+const phrases = new Set()
+for (const d of dishes) {
+  const words = simplify(baseName(d.name)).split(' ')
+  for (let i = 0; i < words.length; i++) {
+    for (let j = i + 1; j <= words.length; j++) phrases.add(words.slice(i, j).join(' '))
   }
 }
-const classify = train()
-const names = [...new Set(dishes.map((d) => norm(d.name)))].sort((a, b) => b.length - a.length)
-const keywords = [
-  'chicken biryani',
-  'veg biryani',
-  'chicken pizza',
-  'chicken momos',
-  'fried rice',
-  'chicken',
-  'paneer',
-  'biryani',
-  'dosa',
-  'idli',
-  'sambar',
-  'pizza',
-  'burger',
-  'momos',
-  'noodles',
-  'pasta',
-  'chutney',
-  'paratha',
-  'dal',
-  'thali',
-  'pulao',
-  'mushroom',
-  'rice',
-  'naan',
-  'roti',
-  'mutton',
-  'prawn',
-  'fish',
-  'egg',
-  'coffee',
-  'chai',
-  'chocolate',
-  'brownie',
-  'cake',
-  'ice cream',
-  'lassi',
-  'salad',
-  'soup',
-  'samosa',
-  'poha',
-  'tofu',
-  'tikka',
-  'fries',
-  'kebab',
-  'raita',
-  'gulab jamun',
-  'vada',
-  'roll',
-  'lemon',
-  'manchurian',
-  'tiramisu',
-  'uttapam',
-  'appam',
-  'upma',
-  'chaat',
-  'sorbet',
-  'toast',
-  'spring roll',
-  'garlic bread',
-]
+for (const word of ['veg', 'eggless', 'butter', 'special', 'large', 'regular', 'combo', 'coastal'])
+  phrases.delete(word)
+const names = [...phrases].sort((a, b) => b.length - a.length)
+const cuisines = [...new Set(restaurants.map((r) => norm(r.cuisine)))]
+const words = names.filter((n) => !n.includes(' ') && n.length >= 4)
+// A single typing error can trigger a question, never an automatic substitution.
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false
+  if (a.length > b.length) return near(b, a)
+  let i = 0
+  while (i < a.length && a[i] === b[i]) i++
+  return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1)
+}
+function spelling(food) {
+  for (const w of food.split(' ')) {
+    if (
+      w.length < 4 ||
+      words.includes(w) ||
+      /^(nice|some|spice|more|like|time|what|give|light|dish|fine|made|meal|roll|free|need|make|fast|best|good|want|please|have|food|from|only|order|less|show|veggies)$/.test(
+        w,
+      )
+    )
+      continue
+    const candidates = words.filter((k) => near(w, k))
+    if (!candidates.length) continue
+    const cuisine = predict(model, w)
+    return candidates.find((k) => predict(model, k) === cuisine) || candidates[0]
+  }
+}
 const allergyWords =
   'tree nuts?|groundnuts?|peanuts?|nuts?|almonds?|walnuts?|cashews?|pistachios?|milk|dairy|lactose|eggs?|gluten|wheat|soy(?:a|beans?)?|coconut|sesame|shellfish|seafood|fish|prawns?|shrimp|moongphali|kaju|badam'
 const avoided = new RegExp(
@@ -185,9 +85,7 @@ export function understand(raw) {
     .replace(/\s+/g, ' ')
     .replace(/biriyani|biryani[s]?|briyani/g, 'biryani')
     .replace(/dosas?\b/g, 'dosa')
-    .replace(/pizzas?\b/g, 'pizza')
     .replace(/idlis?\b/g, 'idli')
-    .replace(/\bmomo\b/g, 'momos')
     .replace(/\bpanir\b/g, 'paneer')
   const found = [],
     sub = s.replace(avoided, (match, a, b) => {
@@ -226,29 +124,40 @@ export function understand(raw) {
     /\b(mild|kam teekha|kam tikha|less spicy|not spicy|no spice|non spicy|low spice|no chilli)\b/.test(
       sub,
     )
-  const hot = !mild && /\b(spicy|hot|teekha|tikha|chatpata|spice|teekhi|tikhi)\b/.test(sub)
-  const cuisine = ['south indian', 'north indian', 'chinese', 'italian'].find((x) => sub.includes(x))
-  const restaurant = restaurants.find(
-    (r) => sub.includes(norm(r.name)) || (sub.includes('meghana') && r.name.startsWith('Meghana')),
-  )?.name
-  const food = sub.replace(/\b(?:non ?veg|eggetarian|vegetarian)\b/g, ' ')
-  const includes = (k) => (' ' + food.replace(/[^a-z0-9 ]/g, ' ') + ' ').includes(' ' + k + ' ')
-  const exact = names.find(includes)
-  let query = exact || keywords.find(includes)
-  if (query === 'veg biryani') query = 'biryani'
-  if (/\b(dessert|sweet|meetha|mithai)\b/.test(food) && !query) query = 'gulab jamun'
+  const named = sub
+    .match(/\bfrom\s+([^,?!]+?)(?=\s+(?:under|within|for|with|please|and|at|that)\b|[,?!]|$)/)?.[1]
+    ?.trim()
+  const restaurant = restaurants.find((r) =>
+    (' ' + simplify(sub) + ' ').includes(' ' + norm(r.name) + ' '),
+  )
+  const unknownRestaurant = named && !restaurant ? named : undefined
+  const restOfText = restaurant ? sub.replace(norm(restaurant.name), ' ') : sub
+  const hot = !mild && /\b(spicy|hot|teekha|tikha|chatpata|spice|teekhi|tikhi)\b/.test(restOfText)
+  const food = ' ' + simplify(restOfText.replace(/\b(?:non ?veg|eggetarian|vegetarian)\b/g, ' ')) + ' '
+  const has = (k) => food.includes(' ' + k + ' ')
+  const cuisine =
+    cuisines.find((k) => k !== 'biryani' && has(k)) ||
+    (/\b(desserts?|sweet|meetha|mithai)\b/.test(food) ? 'desserts' : undefined)
+  const query = names.find(has)
+  const rankedCuisine = query ? predict(model, query) : null
+  const suggestion = query || cuisine || restaurant ? null : spelling(food)
+  const unsupportedFood =
+    /\b(pizzas?|burgers?|momos?|pasta|samosas?|sushi|ice cream|naan|roti|fries|sandwich|tacos?|burrito|coffee|chai)\b/.exec(
+      food,
+    )?.[0]
   const rating = s.match(
     /(?:rated|rating(?: of)?|at least)\s*(\d(?:\.\d)?)|(\d(?:\.\d)?)\s*(?:\+|stars?)/,
   )
-  const style = classify(s)
   const browse =
-    /\b(show|list|recommend|suggest|options|menu|choices|find|dikhao|available|restaurants?)\b/.test(s) ||
-    (style === 'explore' && !query && !hot && !mild && !/order|add|surprise/.test(s))
+    /\b(show|list|recommend|suggest|options|menu|choices|find|dikhao|available|restaurants?|kya milega)\b/.test(
+      s,
+    )
   const filters = { diet, exclude_allergens: found, budget, max_eta_minutes: eta }
   const search = {
     query,
+    dish_only: query ? true : undefined,
     cuisine,
-    min_spice: hot ? (/extra|very/.test(s) ? 5 : 4) : undefined,
+    min_spice: hot ? (/\b(extra|very)\b/.test(s) ? 5 : 4) : undefined,
     max_spice: mild ? (/no spice|not spicy/.test(s) ? 0 : 2) : undefined,
     min_rating: rating ? +(rating[1] || rating[2]) : undefined,
     sort: /cheap|lowest|sasta/.test(s) ? 'price' : /fast|quick|jaldi|soon/.test(s) ? 'eta' : 'rating',
@@ -258,9 +167,12 @@ export function understand(raw) {
     filters,
     search,
     query,
-    restaurant,
-    exact,
-    style,
+    restaurant: restaurant?.name,
+    unknownRestaurant,
+    rankedCuisine,
+    suggestion,
+    unsupportedFood,
+    light: /\b(light|halka)\b/.test(s),
     browse,
     quantity: amount(s),
     meaningful: !!(

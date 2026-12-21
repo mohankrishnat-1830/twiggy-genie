@@ -2,7 +2,7 @@
 
 Order a simulated meal using chat or an MCP client. The same eight tool handlers serve both paths. All prices are in INR. The app uses the India AI Open Round 2 Twiggy Genie v1 dataset and simulates delivery. No order reaches a restaurant and no payment is collected.
 
-[Open Genie](https://twiggy-genie-mcp.pages.dev) · [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md)
+[Open Genie](https://twiggy-genie-mcp.pages.dev) · [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Copyright and licence](LICENSE)
 
 ## Try it
 
@@ -17,6 +17,8 @@ Selecting the microphone captures a transcript for review. Press send after chec
 For a group order, add a dish, select **Invite friends to add dishes** and share the generated link privately. It expires after 30 minutes. Anyone with the link can add eligible items until you turn sharing off, clear the cart or place the order. The link grants no authority to check out. Friends joining in a new browser start on a vegetarian guest profile.
 
 ## Run on Windows, macOS or Linux
+
+These setup instructions are for the owner and authorised users. Anyone can try the [hosted demo](https://twiggy-genie-mcp.pages.dev).
 
 Install Node.js 24 with npm. Run these commands in the folder containing this README.
 
@@ -163,6 +165,14 @@ The public demo is for evaluation. Use fictional contact and delivery details. R
 
 The official MCP SDK smoke test exercises all eight tools, invalid approval IDs and replay protection.
 
-## Publishing an extracted submission
+## Publishing an extracted submission (owner only)
 
 The optional helper requires Git and GitHub CLI. From a fresh archive extraction, review `submission-files.json`, then run `node scripts/publish-github.mjs --public` to create a **new public GitHub repository** named `twiggy-genie` under the authenticated account. It stages only the listed source files and uses your GitHub no-reply email. It will stop if the working folder already has Git history. On an existing clone, use the normal Git workflow instead.
+
+## Copyright and licence
+
+**© 2026 Mohan Krishna T. All rights reserved.**
+
+The [project terms](LICENSE) cover the original code, documentation and other original work owned by Mohan Krishna T. Reusing, modifying, redistributing or deploying that work requires prior written permission, except where applicable law, platform terms or a separate agreement allow it.
+
+The India AI Open Round 2 data and sample requests, software dependencies, icons and fonts have separate terms. See the [third-party notices](THIRD_PARTY_NOTICES.txt).

@@ -4,6 +4,8 @@
   "description": "Food ordering simulator with a stateless MCP server and a conversational web client",
   "type": "module",
   "private": true,
+  "author": "Mohan Krishna T",
+  "license": "UNLICENSED",
   "engines": {"node": ">=22.16"},
   "scripts": {
     "dev": "node scripts/local.mjs",

@@ -1,6 +1,6 @@
 # Twiggy Genie
 
-Order a simulated meal using chat or an MCP client. The same eight tool handlers serve both paths. All prices are in INR. The catalogue, customers created by the evaluation script, and deliveries are fictional. No order reaches a restaurant and no payment is collected.
+Order a simulated meal using chat or an MCP client. The same eight tool handlers serve both paths. All prices are in INR. The app uses the India AI Open Round 2 Twiggy Genie v1 dataset and simulates delivery. No order reaches a restaurant and no payment is collected.
 
 [Open Genie](https://twiggy-genie-mcp.pages.dev) · [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md)
 
@@ -8,7 +8,7 @@ Order a simulated meal using chat or an MCP client. The same eight tool handlers
 
 1. Use the default guest cart, or select **Sign in** and **Create account** to save an order history. Use sample details only.
 2. Choose **Edit** to set your city, address, diet, allergens and maximum order total.
-3. Try “Order paneer tikka”, “Make it two”, then “Swap the paneer for something less spicy”. Ask for changes before saying “yes”.
+3. Try “Order the cheapest paneer”, “Make it two”, then “Swap the paneer for something less spicy”. Ask for changes before saying “yes”.
 4. Watch the trace under Genie and the order status in chat. The simulator advances every 15 seconds. Cancellation closes when preparation starts.
 5. Try “My usual” after a single-dish order. “Surprise me” uses Indian local time. Try “Mujhe ek masala dosa chahiye” followed by “haan”.
 
@@ -34,9 +34,23 @@ npm test
 npm run smoke
 npm run eval
 npm run seed
+npm run train
 ```
 
-The tests, smoke test and evaluations create their own isolated HTTP listener and in-memory database by default. The smoke test uses the official TypeScript SDK client. The catalogue is generated deterministically in memory. The seed command exports the same restaurants and dishes as JSON and CSV to `data/generated/`.
+The tests, smoke test and evaluations create their own isolated HTTP listener and in-memory database by default. The smoke test uses the official TypeScript SDK client. The Worker reads the supplied JSON directly. The seed command verifies both file hashes, ID ranges, relationships and the 25 dishes per kitchen. The trained model is committed, so startup needs no training step.
+
+## Official catalogue and training
+
+The [restaurant file](data/restaurants.json) and [dish file](data/dishes.json) are the original JSON entries from `dataset-twiggy_genie_v1.zip`. There are 120 restaurants, 111 open, in six cities with 3,000 dishes across eight cuisines. IDs stay unchanged. For a Bengaluru vegetarian with a ₹500 cap, `get_menu` on `R001` includes `D0001`, Mysore Masala Dosa for ₹343. The closed flag takes precedence over displayed hours. [Health](https://twiggy-genie-mcp.pages.dev/api/health) exposes the catalogue version and counts.
+
+`npm run train` fits a supervised multinomial naive Bayes cuisine ranker from all 3,000 dish names and their restaurant cuisine labels. It saves the [model](data/model.json) with data fingerprints and cross-validation counts. The model helps rank matches and suggest spelling corrections. Server rules control availability and purchases. Training excludes restaurant descriptions and all 40 evaluation requests. The app uses a local dialogue planner and no external LLM.
+
+| Validation split | Correct cuisine predictions | Interpretation |
+| --- | ---: | --- |
+| Leave one city out, 6 folds | 3,000 / 3,000 | The same dishes recur in other cities. |
+| Leave one base dish out, 46 folds | 1,288 / 3,000 (42.93%) | A new dish family is harder to classify. Size variants stay together. |
+
+Accounts and profile preferences survive the catalogue change. The old carts, shared links and pending approvals expire at this boundary. Older receipts stay outside active history and reorder suggestions.
 
 ## Get an evaluator token
 
@@ -83,8 +97,8 @@ Each tool has a JSON input schema and output schema. Read `tools/list` for the e
 | Tool | Example arguments | Effect |
 | --- | --- | --- |
 | search_restaurants | `{"query":"paneer","min_spice":4,"max_price":299,"max_eta_minutes":30,"min_rating":4}` | Returns compatible open restaurants, each with up to five matches. |
-| get_menu | `{"restaurant_id":"r001"}` | Returns the full compatible menu and each dish's ETA. |
-| add_to_cart | `{"dish_id":"r001-d01","quantity":1}` | Adds a line. Use `mode: "set"` with quantity 0 to remove. Use `mode: "swap"` and `replace_dish_id` to replace atomically. |
+| get_menu | `{"restaurant_id":"R001"}` | Returns the full compatible menu and each dish's ETA. |
+| add_to_cart | `{"dish_id":"D0001","quantity":1}` | Adds a line. Use `mode: "set"` with quantity 0 to remove. Use `mode: "swap"` and `replace_dish_id` to replace atomically. |
 | view_cart | `{}` | Shows restaurant, items, budget, total and ETA. |
 | preview_order | `{}` | Returns a fresh `confirmation_id`, expiry, address and full cart. |
 | place_order | `{"confirmation_id":"FROM_PREVIEW"}` | Requires approval of the current preview. See the second step below. |
@@ -111,40 +125,43 @@ A client must display the preview and wait for explicit approval. IDs expire aft
 
 ## Evaluation results
 
-The organiser files were unavailable. This project uses **120 synthetic restaurants, 3,000 synthetic dishes and 40 independently written scenarios**. These results describe the included fixtures only. They do not establish a score on the organiser’s samples or hidden tests.
+The [40 organiser intents](eval/intents.json) are unchanged. These are regression measurements. The initial result used the original planner on v1 after mapping the fields. Testing revealed that a lunch or dinner request was being restricted to thali and an absent restaurant could silently produce different suggestions. Broader meal search and a single clarification for unknown kitchens fixed those seven cases.
 
 | HTTP run | Task success | Constraint violations | Mean tool calls per task | Mean latency | p95 | Model API cost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Local initial | 38/40 | 0 | 3.88 | 182.63 ms | 305 ms | US$0 |
-| Local after fixes | 40/40 | 0 | 3.80 | 198 ms | 343 ms | US$0 |
-| Public URL | 40/40 | 0 | 3.80 | 1,787.25 ms | 3,748 ms | US$0 |
+| Local initial | 28/40 | 0 | 1.90 | 133.75 ms | 218 ms | US$0 |
+| Local after fixes | 35/40 | 0 | 2.35 | 144.50 ms | 223 ms | US$0 |
+| Public URL | 35/40 | 0 | 2.35 | 708.27 ms | 1,275 ms | US$0 |
 
-The runner creates a user per scenario, streams every turn over HTTP, then queries the saved cart and order history. Assertions cover task outcome, diet, allergens, declared price and ETA limits, approvals and unexpected placement. It counts distinct violation categories within each case. The measured interval includes all chat turns and streaming pauses, excluding user creation and the final audit read. No external language model runs. Hosting, network and browser voice costs are outside this metric.
+Five requests remain unfulfilled. Case 5 asks for ten paneer biryanis in Pune under a ₹400 profile cap. Cases 15 and 29 request chicken biryani in Delhi and Pune. Cases 20 and 34 request desserts in Mumbai and Hyderabad. These cities have no open menu for the respective requests. Genie keeps the cart empty and offers to revise the request. Those five cases receive no success credit. The high-value flow is tested separately with 12 paneer biryanis in Mumbai and a ₹5,000 cap.
 
-Reproduce with `npm run eval`. [Scenarios](eval/intents.json), [baseline](eval/baseline.json), [local results](eval/results.json), [hosted results](eval/hosted.json) and [grading logic](eval/run.mjs) are included. For remote measurements run the following in PowerShell. This creates synthetic users and simulated orders on the selected deployment.
+The runner creates a fresh profile per case, reads streamed turns and audits persisted carts and orders against source JSON. It sends “yes” only after a real review for cases testing approval. It measures summed chat latency per task, including stream pauses, excluding token creation and audit reads. Three tasks run concurrently. Tool counts come from chat traces. Model API fees are zero. Hosting, browser voice and network costs are excluded. Set `STRICT=1` to fail on any unfulfilled case. By default errors, constraint violations and unexplained misses fail the run. The sample metrics do not predict hidden scores.
+
+Reproduce with `npm run eval`. [Scenarios](eval/intents.json), [baseline](eval/baseline.json), [local results](eval/results.json), [hosted results](eval/hosted.json) and [grading logic](eval/run.mjs) are included. For remote measurements run the following in PowerShell. This creates test users and simulated orders on the selected deployment.
 
 ```powershell
 $env:BASE_URL = $base
 $env:EVAL_OUT = 'eval/remote-results.json'
 npm run smoke
+node tests/catalogue.mjs
 node tests/live.mjs
 npm run eval
 Remove-Item Env:BASE_URL, Env:EVAL_OUT
 ```
 
-The live test takes roughly one minute to observe all status changes. It also tests cross-user isolation and competing confirmations. The ordinary test suite uses a controlled clock.
+The catalogue check compares all 120 restaurant records and 3,000 dishes to HTTP responses and ensures descriptions are omitted. The live test takes roughly one minute to observe all status changes. It also tests cross-user isolation and competing confirmations. The ordinary test suite uses a controlled clock.
 
 ## Scope and limitations
 
-Genie uses a small in-process language classifier, a catalogue vocabulary, and an explicit conversation state machine. No hosted LLM key is required. The dialogue is domain-specific and supports common English and selected Hinglish phrases. Compound requests, unfamiliar spellings, or unsupported restrictions can require clarification. The simulator trusts synthetic ingredient flags and does not model kitchen cross-contact. The default distance uses a city neighbourhood, with no paid geocoding. Taxes and delivery fees are zero. Each cart uses one kitchen.
+Genie uses a local cuisine ranker, a catalogue vocabulary, and an explicit conversation state machine. No hosted LLM key is required. The dialogue is domain-specific and supports common English and selected Hinglish phrases. Compound requests, unfamiliar spellings, or unsupported restrictions can require clarification. The simulator trusts the organiser’s ingredient flags and does not model kitchen cross-contact. The default distance uses a city neighbourhood, with no paid geocoding. Taxes and delivery fees are zero. Each cart uses one kitchen.
 
 The public demo is for evaluation. Use fictional contact and delivery details. Records persist in the demo database. It does not implement email verification, password recovery, payment processing or a production retention policy. A third-party MCP client controls its own consent UI. The server enforces valid challenges and ownership, but cannot prove that an arbitrary caller actually showed a human the preview.
 
 ## Engineering
 
-[ARCHITECTURE.md](ARCHITECTURE.md) describes the persistence and policy boundaries. [WALKTHROUGH.md](WALKTHROUGH.md) covers the 20-minute demonstration. The project uses Node.js, SQLite locally, D1 when hosted, Zod, esbuild, the official MCP client for integration testing, Lucide, DM Sans and Manrope. The UI artwork and the fictional catalogue were created for this demo. AI assisted implementation and test design.
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the persistence and policy boundaries. [WALKTHROUGH.md](WALKTHROUGH.md) covers the 20-minute demonstration. The project uses Node.js, SQLite locally, D1 when hosted, Zod, esbuild, the official MCP client for integration testing, Lucide, DM Sans and Manrope. The UI illustrations are decorative. The catalogue and sample requests are from India AI Open Round 2. AI assisted implementation and test design.
 
-Local and public integration checks used MCP Inspector CLI 2.20.0 for tool discovery and a view_cart call. The automated integration suite covers the full eight-tool round trip.
+The official MCP SDK smoke test exercises all eight tools, invalid approval IDs and replay protection.
 
 ## Publishing an extracted submission
 

@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "eval": "node eval/run.mjs",
     "seed": "node scripts/seed.mjs",
+    "train": "node scripts/seed.mjs --train",
     "smoke": "node tests/client.mjs"
   },
   "dependencies": {

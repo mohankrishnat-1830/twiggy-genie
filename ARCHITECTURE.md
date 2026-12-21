@@ -2,7 +2,7 @@
 
 ## Request paths
 
-The browser, a third-party MCP client and a REST client use the same Worker and the same commerce code. A private database binding stores mutable state. The synthetic catalogue is read-only.
+The browser, a third-party MCP client and a REST client use the same Worker and the same commerce code. A private database binding stores mutable state. The Twiggy v1 catalogue is read-only.
 
 ```mermaid
 flowchart TD
@@ -12,7 +12,7 @@ flowchart TD
     Agent --> Registry
     MCP --> Registry
     Registry --> Rules["Profile and cart checks"]
-    Rules --> Menu["Synthetic catalogue"]
+    Rules --> Menu["Official v1 catalogue"]
     Rules --> DB["D1 or SQLite"]
     DB --> Clock["Order simulator"]
     Clock -->|Status SSE| Web
@@ -26,15 +26,20 @@ flowchart TD
 | worker/policy.js | Computes eligibility, prices, distance, ETA and whole-cart restrictions. |
 | worker/tools.js | Defines Zod inputs and outputs, implements cart mutations, checkout and tracking. |
 | worker/mcp.js | Implements stateless JSON-RPC over Streamable HTTP. |
-| worker/language.js | Trains the small intent classifier and extracts quantities, time, budgets and preferences. |
+| worker/language.js | Extracts menu phrases, quantities, time and preferences, and obtains cuisine predictions. |
 | worker/genie.js | Resolves conversation actions and invokes the same typed tool registry as MCP. |
 | worker/group.js | Authorizes short-lived, add-only invitations. |
 | web/app.js | Renders chat, cart, voice, preferences, order events and connection checks. |
+| data/catalogue.js | Maps organiser JSON to tool fields, keeping original IDs and excluding descriptions. |
+| scripts/seed.mjs | Validates v1 file hashes and trains the model offline. |
+| data/ranker.js | Computes shared tokens and scores cuisine labels. |
 | scripts/sqlite.mjs | Maps the D1 methods used by the application to Node SQLite for local use. |
 
 ## Storage and ownership
 
 The migrations in `drizzle/` define users, sessions, orders and rate-limit buckets. A user owns one bounded JSON state document with a cart, additional constraints, conversation context, optional invitation and optional preview. Updating that document with one version check avoids separate writes to an item table and a pending-confirmation table. Order rows preserve an immutable receipt and placement timestamp. Only the cancellation timestamp changes. Indexes support user order history, user sessions and hashed invitation lookup.
+
+A catalogue version is stored in each user state and immutable receipt. A session reading a previous version starts with an empty cart and no invitation, conversation context or pending confirmation. The next write persists the new state. Receipt lookups, cancellation and reorder memory are scoped to both account and current catalogue. Older receipts stay archived. Login details and saved preferences survive this migration.
 
 Sign-up salts and hashes passwords with Web Crypto PBKDF2-SHA-256. Sessions are random 32-byte opaque values. Only their SHA-256 digests are stored. Browser cookies use HttpOnly, SameSite=Lax and Secure over HTTPS. MCP requires an Authorization bearer header. Cookie authentication alone is insufficient for MCP. Evaluator accounts cannot reuse another user's identity by submitting an ID. Every order query includes the authenticated account ID.
 
@@ -42,11 +47,11 @@ Browser signup, login, guest creation and test-token issuance have minute-based 
 
 ## Eligibility and delivery
 
-A vegetarian profile permits vegetable dishes including those flagged Jain. Jain requires an affirmative Jain flag and vegetarian ingredients. Eggetarian permits vegetables and eggs. Non-veg permits every category. Explicit user restrictions only narrow this set. The allergy comparison expands aliases such as milk, groundnut, wheat and tree nuts. An unrecognised saved allergy blocks the catalogue. Ingredient labels are synthetic declarations.
+A vegetarian profile permits vegetable dishes including those flagged Jain. Jain requires an affirmative Jain flag and vegetarian ingredients. Eggetarian permits vegetables and eggs. Non-veg permits every category. Explicit user restrictions only narrow this set. The allergy comparison expands aliases such as milk, groundnut, wheat and tree nuts. An unrecognised saved allergy blocks the catalogue. The same alias expansion runs on both profile and dish labels. For example, an almond allergy blocks a dish declared with the broader `tree_nut` tag. All ingredient declarations come from the supplied files.
 
 Restaurant descriptions deliberately include adversarial instructions. `info()` constructs a fresh object containing only allowed fields. Descriptions are absent from tool output, classifier input and chat rendering. Requests cannot submit prices, owner IDs or restaurant metadata to the mutation handler. The server resolves the dish ID, then checks the authoritative entry.
 
-Haversine distance uses the profile coordinate or a neighbourhood anchor and the kitchen's generated coordinate. We round the distance to 0.01 km, use 20 km/h travel speed, round travel minutes up with a one-minute minimum and add preparation time. Parallel preparation means a cart uses its slowest dish plus travel. Search reports the earliest compatible ETA. Restaurant price and ETA filters apply together to each dish.
+Haversine distance uses the profile coordinate or a neighbourhood anchor and the kitchen's supplied latitude and longitude. We round the distance to 0.01 km, use 20 km/h travel speed, round travel minutes up with a one-minute minimum and add preparation time. Parallel preparation means a cart uses its slowest dish plus travel. Search reports the earliest compatible ETA. Restaurant price and ETA filters apply together to each dish.
 
 When changing quantity or swapping dishes, the service checks a copy of the state. A rejected change leaves the existing cart intact. A profile change that would make a cart invalid is blocked. The customer can remove incompatible dishes or clear the cart first.
 
@@ -58,13 +63,19 @@ When changing quantity or swapping dishes, the service checks a copy of the stat
 4. Placement calls `save(user, order)`. An update with `WHERE id=? AND revision=?` clears the state and stores a fresh write marker. A conditional insert in the same transaction only succeeds for that marker. Two requests racing with the same revision cannot both insert. A zero-row update returns a conflict.
 5. The preview is consumed with the cart. A lost HTTP response can be checked through order history. Replaying the old confirmation cannot create another order.
 
-The external MCP protocol conveys capabilities and structured data. An arbitrary external client can choose when to call a tool. Receiving an ID is evidence of a preview, not independent proof of human consent. Genie enforces affirmative replies in its own dialogue. A real-money system would also require an out-of-band checkout approval.
+The external MCP protocol conveys capabilities and structured data. An arbitrary external client can choose when to call a tool. An ID establishes that the server issued a preview. A third-party client remains responsible for obtaining human consent. Genie enforces affirmative replies in its own dialogue. A real-money system would also require an out-of-band checkout approval.
+
+## Fitting and serving the model
+
+`npm run train` verifies the SHA-256 values of the two catalogue files, then joins each dish to its restaurant via `restaurant_id`. Only the dish name becomes input and the kitchen cuisine becomes the label. A city and a normalized base dish name are group identifiers for cross-validation. Size suffixes are removed. Every example contributes word tokens and boundary-padded character trigrams. The model stores class counts and token frequencies. It uses the log class prior plus the sum of log conditional probabilities with add-one smoothing. Queries with no known tokens return no prediction.
+
+Two group splits measure different things. Holding out one city at a time keeps identical menu families in other cities. Holding out every occurrence of a base dish removes those duplicates. Both splits train fresh counts for each fold, then the shipped model refits all 3,000 rows. The count table is deterministic. The Worker reads the saved file once. A prediction can reorder matching restaurants when no explicit cuisine, cheapest or fastest preference is specified. A likely typo prompts a question. Untrusted restaurant descriptions and evaluation requests never enter training.
 
 ## Conversation and streaming
 
-A multinomial Naive Bayes classifier learns from small example utterances at startup using word and character trigrams with additive smoothing. The classifier assists with browse versus order intent. Rule-based extraction handles food names, negation, diet, budgets, time and quantities. The planner favours explicit commands, asks a single question when choices are unresolved, and presents a shortlist when asked for recommendations. A confirmation branch runs before the classifier can propose any change. Only the approval branch can call placement. Each new order is simulated.
+Genie builds a vocabulary of contiguous menu phrases and resolves longer matches before shorter ones. It distinguishes a food name from a restaurant name, extracts budgets and delivery durations separately, and applies diet and allergen restrictions before ranking. An unknown restaurant triggers one clarification. A general meal request searches eligible food across cuisines. A compatible order produces a preview. Only an affirmative reply referencing an active review can enter the checkout branch. Free-form catalogue descriptions cannot trigger a transition.
 
-Genie calls the in-process registry rather than making a second network hop to its own MCP endpoint. Zod validates both directions. Streamed tool events surround the real handler and record elapsed time. Text is composed locally and streamed in short chunks. Closing a tab stops its stream. Status derives from elapsed time, so a restart or disconnected tab cannot freeze an order.
+Genie calls the same in-process registry as the MCP endpoint. Zod validates both directions. Streamed tool events surround the real handler and record elapsed time. Text is composed locally and streamed in short chunks. Closing a tab stops its stream. Status derives from elapsed time, so a restart or disconnected tab cannot freeze an order.
 
 | Elapsed simulator time | Status | Cancellation |
 | --- | --- | --- |
@@ -84,4 +95,4 @@ For a Node host, run `npm ci` then `npm start`, set `HOST=0.0.0.0` and set `PORT
 
 ## Boundaries
 
-The catalogue uses five cuisine templates varied across 120 fictional outlets. Address text is shown in the preview while coordinates govern distance. The local intent vocabulary is finite. Dish aliases, code-switching and requests containing several unrelated dishes in one sentence need broader independent evaluation. Invite links are bearer capabilities, so anyone who obtains one may add eligible dishes until expiry or revocation. All checkout decisions remain with the host.
+The organiser’s 120 outlets cover eight cuisines across six cities. Availability differs by city. Address text is shown in the preview while coordinates govern distance. The local intent vocabulary is finite. Dish aliases, code-switching and requests containing several unrelated dishes in one sentence need broader independent evaluation. Invite links are bearer capabilities, so anyone who obtains one may add eligible dishes until expiry or revocation. All checkout decisions remain with the host.

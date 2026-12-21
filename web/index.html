@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="Order from six Indian cities with Genie, a conversational food-ordering simulator."
+    />
+    <title>Twiggy Genie · Food ordering assistant</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%23fa5b22'/%3E%3Cpath fill='white' d='M7 29a17 17 0 0 1 34 0H7Zm0 3h34v3H7z'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" as="font" href="/manrope.woff2" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <button class="brand" data-act="home" aria-label="Twiggy home">
+          <svg width="43" height="42" viewBox="0 0 48 44" aria-hidden="true">
+            <path
+              d="M21 7a3 3 0 1 1 6 0v2C37 10 43 17 44 29H4C5 17 11 10 21 9zM2 32h44c-1 5-6 7-11 7H13C8 39 3 37 2 32z"
+              fill="currentColor"
+            />
+            <g stroke="#fff" stroke-linecap="round" stroke-width="2.7">
+              <path d="M15 19v2m18-2v2m-13 1q4 5 8 0" fill="none" />
+            </g></svg
+          >Twiggy
+        </button>
+        <nav>
+          <button class="active" data-page="chat">
+            <i data-i="MessageCircle"></i>Genie<span class="chatlabel"> chat</span>
+          </button>
+          <button data-page="explore"><i data-i="Compass"></i>Explore</button>
+          <button data-page="orders"><i data-i="ReceiptText"></i>Orders</button>
+        </nav>
+        <div class="account">
+          <button data-act="prefs" id="location">
+            <i data-i="MapPin"></i><span id="city">Bengaluru</span><i data-i="ChevronDown"></i>
+          </button>
+          <button class="user" data-act="auth">
+            <i data-i="UserRound"></i><span id="identity">Sign in</span>
+          </button>
+          <button class="mobilecart" data-act="mobilecart" aria-label="View cart">
+            <i data-i="ShoppingBag"></i><b id="count">0</b>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="workspace">
+        <section id="chat">
+          <div id="feed">
+            <div id="welcome">
+              <div class="mascot" role="img" aria-label="Genie, your chef"></div>
+              <h1>What are you <em>craving?</em></h1>
+              <p>I’m Genie, your food assistant. Tell me what you’re in the mood for.</p>
+              <div class="picks">
+                <button class="photo paneer" data-say="Order paneer tikka">
+                  <span>Paneer Tikka</span>
+                </button>
+                <button class="photo biryani" data-say="Order biryani"><span>Biryani</span></button>
+                <button class="photo pizza" data-say="Order a pizza"><span>Pizza</span></button>
+                <button class="photo dosa" data-say="Order a masala dosa"><span>Dosa</span></button>
+              </div>
+              <div class="prompts">
+                <button data-say="Something spicy"><i data-i="Flame"></i>Something spicy</button>
+                <button data-say="Show me options under ₹300"><i data-i="Wallet"></i>Under ₹300</button>
+                <button data-say="Show me food that arrives in 30 minutes">
+                  <i data-i="Timer"></i>In 30 mins
+                </button>
+                <button data-say="Surprise me"><i data-i="Dices"></i>Surprise me</button>
+              </div>
+            </div>
+            <div id="messages" aria-live="polite"></div>
+          </div>
+          <div class="dock">
+            <button id="start" data-act="new" hidden><i data-i="MessageCirclePlus"></i>New chat</button>
+            <form id="composer">
+              <button
+                type="button"
+                id="prefsShortcut"
+                data-act="prefs"
+                title="Edit preferences"
+                aria-label="Edit preferences"
+              >
+                <i data-i="SlidersHorizontal"></i>
+              </button>
+              <textarea
+                id="prompt"
+                placeholder="Ask Genie to find food, edit your cart or track an order…"
+                maxlength="1000"
+                rows="1"
+                aria-label="Message Genie"
+              ></textarea>
+              <button
+                type="button"
+                data-act="listen"
+                id="mic"
+                title="Speak to Genie"
+                aria-label="Speak to Genie"
+              >
+                <i data-i="Mic"></i>
+              </button>
+              <button class="send" aria-label="Send message" title="Send"><i data-i="Send"></i></button>
+            </form>
+            <div class="note">
+              <i data-i="ShieldCheck"></i>Simulated orders only. No real payments or deliveries.
+            </div>
+          </div>
+        </section>
+        <section id="explore" hidden></section>
+        <section id="orders" hidden></section>
+      </div>
+      <div id="shade" data-act="closecart" hidden></div>
+      <aside>
+        <div class="panel cart">
+          <div class="panelhead">
+            <h2><i data-i="ShoppingBag"></i>Your cart <small id="items">0</small></h2>
+            <button class="link" id="clear" data-act="clear" hidden>Clear</button>
+            <button class="closecart" data-act="closecart" aria-label="Close cart">
+              <i data-i="X"></i>
+            </button>
+          </div>
+          <div id="basket"></div>
+        </div>
+        <div class="panel preferences">
+          <div class="panelhead">
+            <h2>Your preferences</h2>
+            <button class="link" data-act="prefs"><i data-i="Pencil"></i>Edit</button>
+          </div>
+          <div id="profile"></div>
+        </div>
+        <button class="connect" data-act="mcp"><i data-i="Plug"></i>Connect an AI assistant</button>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <button class="cross" data-act="close" aria-label="Close"><i data-i="X"></i></button>
+      <div id="sheet"></div>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+    <noscript>Enable JavaScript to chat with Genie.</noscript>
+  </body>
+</html>

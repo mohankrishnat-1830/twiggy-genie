@@ -1,0 +1,11 @@
+dist/
+site.tar.gz
+node_modules/
+.local/
+.wrangler/
+.env*
+*.sqlite*
+.DS_Store
+coverage/
+data/generated/
+eval/remote-results.json

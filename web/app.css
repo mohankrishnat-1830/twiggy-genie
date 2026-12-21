@@ -267,7 +267,8 @@ h1 em {
   overflow: hidden;
   border-radius: 19px;
   flex: 1;
-  aspect-ratio: 1.15;
+  max-width: 215px;
+  aspect-ratio: 1.35;
   background: #fae9da;
   box-shadow: 0 3px 7px #3712000a;
 }
@@ -302,7 +303,6 @@ h1 em {
 .dosa {
   --x: 100%;
 }
-.pizza,
 .dosa {
   --y: 100%;
 }

@@ -157,6 +157,22 @@ async function refresh() {
   )
     toast('Cart updated. Review it before ordering.')
   const { profile, email, cart, orders } = state.user
+  html(
+    '.picks',
+    state.user.picks
+      .map(
+        ({ image, label }) =>
+          '<button class="photo ' +
+          esc(image) +
+          '" data-say="Order the cheapest ' +
+          esc(label) +
+          '"><span>' +
+          esc(label) +
+          '</span></button>',
+      )
+      .join(''),
+  )
+  if (!state.user.cuisines.includes(state.filter)) state.filter = 'All'
   $('#city').textContent = profile.city
   $('#identity').textContent = email ? 'Account' : 'Sign in'
   $('.user').setAttribute('aria-label', email ? 'Account' : 'Sign in')
@@ -261,7 +277,9 @@ function recap(c, address) {
           ' · Spice ' +
           d.spice +
           '/5 · ' +
-          (d.allergens.length ? 'Contains ' + esc(d.allergens.join(', ')) : 'No listed allergens') +
+          (d.allergens.length
+            ? 'Contains ' + esc(d.allergens.join(', ').replaceAll('_', ' '))
+            : 'No listed allergens') +
           '</small>',
       )
       .join('') +
@@ -523,9 +541,7 @@ async function send(message, edit) {
   }
 }
 function picture(r) {
-  return { 'North Indian': 'paneer', 'South Indian': 'dosa', Italian: 'pizza', Biryani: 'biryani' }[
-    r.cuisine
-  ]
+  return { 'North Indian': 'paneer', 'South Indian': 'dosa', Biryani: 'biryani' }[r.cuisine]
 }
 async function explore() {
   html(
@@ -535,7 +551,7 @@ async function explore() {
       '.</p>' +
       '<input id="find" placeholder="Search restaurants or dishes" type="search" aria-label="Search restaurants or dishes">' +
       '<div class="filter">' +
-      ['All', 'North Indian', 'Biryani', 'South Indian', 'Italian', 'Chinese']
+      ['All', ...state.user.cuisines]
         .map(
           (n) =>
             '<button data-filter="' +
@@ -616,8 +632,12 @@ async function menu(id) {
             d.eta_minutes +
             ' min · Spice ' +
             d.spice +
-            '/5</p><p>' +
-            (d.allergens.length ? 'Contains ' + esc(d.allergens.join(', ')) : 'No listed allergens') +
+            '/5 · ★ ' +
+            d.rating.toFixed(1) +
+            '</p><p>' +
+            (d.allergens.length
+              ? 'Contains ' + esc(d.allergens.join(', ').replaceAll('_', ' '))
+              : 'No listed allergens') +
             '</p></div><button class="secondary" data-add="' +
             d.id +
             '" data-name="' +

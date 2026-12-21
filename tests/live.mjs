@@ -25,14 +25,14 @@ async function actor() {
 }
 const [a, b] = await Promise.all([actor(), actor()])
 for (const [dish_id, quantity, code] of [
-  ['r001-d14', 1, 'DIET_OR_ALLERGEN'],
-  ['r001-d16', 1, 'DIET_OR_ALLERGEN'],
-  ['r001-d01', 3, 'BUDGET'],
-  ['r015-d01', 1, 'CLOSED'],
+  ['D0010', 1, 'DIET_OR_ALLERGEN'],
+  ['D0002', 1, 'DIET_OR_ALLERGEN'],
+  ['D0001', 3, 'BUDGET'],
+  ['D0305', 1, 'CLOSED'],
 ])
   assert.equal((await a.call('add_to_cart', { dish_id, quantity })).code, code)
 assert.equal((await a.call('view_cart')).total, 0)
-await a.call('add_to_cart', { dish_id: 'r001-d01' })
+await a.call('add_to_cart', { dish_id: 'D0001' })
 assert.equal((await b.call('view_cart')).total, 0)
 const { confirmation_id } = await a.call('preview_order')
 assert.equal((await b.call('place_order', { confirmation_id })).code, 'CONFIRMATION')

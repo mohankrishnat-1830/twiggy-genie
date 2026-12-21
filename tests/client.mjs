@@ -24,8 +24,13 @@ export async function smoke(base) {
       assert.equal(result.isError, false, name + ' failed')
       return result.structuredContent
     }
+    const direct = await call('get_menu', { restaurant_id: 'R001' })
+    assert.equal(direct.name, 'Chaat Hub 1')
+    assert.ok(direct.items.some((d) => d.id === 'D0001' && d.price === 343 && d.veg_type === 'veg'))
+    assert.ok(!direct.items.some((d) => ['D0002', 'D0010'].includes(d.id)))
     const { restaurants } = await call('search_restaurants', {
       query: 'paneer',
+      dish_only: true,
       max_price: 300,
       max_eta_minutes: 30,
       min_spice: 4,
@@ -33,8 +38,12 @@ export async function smoke(base) {
     const { items } = await call('get_menu', {
       restaurant_id: restaurants[0].id,
       query: 'paneer',
+      dish_only: true,
       min_spice: 4,
+      max_eta_minutes: 30,
+      max_price: 300,
     })
+    assert.ok(items[0].name.includes('Paneer'))
     const cart = await call('add_to_cart', { dish_id: items[0].id })
     assert.equal((await call('view_cart')).total, cart.total)
     assert.ok(

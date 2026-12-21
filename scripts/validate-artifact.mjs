@@ -22,4 +22,16 @@ assert.equal(
   `${pathToFileURL(workerPath)} must export default.fetch`,
 )
 
-console.log('Artifact is valid ESM and exports default.fetch')
+// Legal information must be available to visitors before a session or database is ready.
+const getAsset = async (path) => {
+  const response = await workerModule.default.fetch(new Request('https://twiggy.test' + path), {})
+  assert.equal(response.status, 200, path)
+  return response.text()
+}
+const home = await getAsset('/')
+const client = await getAsset('/app.js')
+assert.match(home, /<footer>[\s\S]*© 2026 Mohan Krishna T\. All rights reserved\.[\s\S]*data-act="licence"/)
+assert.ok(client.includes('Public access to this project does not grant a licence'))
+assert.ok(client.includes('Twiggy Genie third-party notices'))
+
+console.log('Artifact exports default.fetch and serves the copyright, licence and third-party notices')

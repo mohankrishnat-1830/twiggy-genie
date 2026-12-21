@@ -1,6 +1,7 @@
 import { build } from 'esbuild'
 import { writeFile, readFile, cp, mkdir, rm } from 'node:fs/promises'
 const file = async (name, encoding = 'utf8') => readFile(name, encoding)
+const banner = { js: '/*! Twiggy Genie © 2026 Mohan Krishna T. All rights reserved. */' }
 const assets = {
   '/': ['text/html; charset=utf-8', await file('web/index.html')],
   '/app.css': ['text/css; charset=utf-8', await file('web/app.css')],
@@ -9,6 +10,9 @@ const assets = {
     (
       await build({
         entryPoints: ['web/app.js'],
+        // Import the repository's extensionless LICENSE and third-party notices as plain text.
+        loader: { '': 'text', '.txt': 'text' },
+        banner,
         bundle: true,
         minify: true,
         write: false,
@@ -38,6 +42,7 @@ try {
 await cp('drizzle', 'dist/drizzle', { recursive: true })
 await build({
   entryPoints: ['worker/index.js'],
+  banner,
   outfile: 'dist/server/index.js',
   format: 'esm',
   platform: 'browser',

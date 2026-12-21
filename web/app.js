@@ -1,3 +1,5 @@
+import licence from '../LICENSE'
+import notices from '../THIRD_PARTY_NOTICES.txt'
 import {
   MessageCircle,
   Compass,
@@ -657,6 +659,14 @@ function modal(body) {
 function close() {
   $('#modal').close()
 }
+function showLicence() {
+  modal(
+    '<h2>Copyright and licence</h2><div class="terms"></div>' +
+      '<details class="credits"><summary>Third-party notices</summary><pre tabindex="0"></pre></details>',
+  )
+  $('#sheet .terms').textContent = licence
+  $('#sheet .credits pre').textContent = notices
+}
 function preferences() {
   const { profile: p, cities } = state.user
   const opts = (options, v) =>
@@ -790,6 +800,7 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('button,[data-act]')
   if (!el || el.disabled) return
   const d = el.dataset
+  if (d.act === 'licence') return showLicence()
   if (!state.user && d.act !== 'close') {
     await ready
     if (!state.user) return

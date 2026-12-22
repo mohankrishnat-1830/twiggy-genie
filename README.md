@@ -2,7 +2,7 @@
 
 Order a simulated meal using chat or an MCP client. The same eight tool handlers serve both paths. All prices are in INR. The app uses the India AI Open Round 2 Twiggy Genie v1 dataset and simulates delivery. No order reaches a restaurant and no payment is collected.
 
-[Open Genie](https://twiggy-genie-mcp.pages.dev) · [Architecture](ARCHITECTURE.md) · [Walkthrough](WALKTHROUGH.md) · [Copyright and licence](LICENSE)
+[Open Genie](https://twiggy-genie-mcp.pages.dev) · [Architecture](ARCHITECTURE.md) · [Copyright and licence](LICENSE)
 
 ## Try it
 
@@ -161,7 +161,7 @@ The public demo is for evaluation. Use fictional contact and delivery details. R
 
 ## Engineering
 
-[ARCHITECTURE.md](ARCHITECTURE.md) describes the persistence and policy boundaries. [WALKTHROUGH.md](WALKTHROUGH.md) covers the 20-minute demonstration. The project uses Node.js, SQLite locally, D1 when hosted, Zod, esbuild, the official MCP client for integration testing, Lucide, DM Sans and Manrope. The UI illustrations are decorative. The catalogue and sample requests are from India AI Open Round 2. AI assisted implementation and test design.
+[ARCHITECTURE.md](ARCHITECTURE.md) describes the persistence and policy boundaries. The project uses Node.js, SQLite locally, D1 when hosted, Zod, esbuild, the official MCP client for integration testing, Lucide, DM Sans and Manrope. The UI illustrations are decorative. The catalogue and sample requests are from India AI Open Round 2. AI assisted implementation and test design.
 
 The official MCP SDK smoke test exercises all eight tools, invalid approval IDs and replay protection.
 

@@ -1,0 +1,198 @@
+{
+  "dataset": "twiggy_genie_v1",
+  "source": {
+    "restaurants": "4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08",
+    "dishes": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23"
+  },
+  "winner": "centroid-234",
+  "family": {
+    "folds": 46,
+    "scores": {
+      "original": {
+        "correct": 1288,
+        "tested": 3000,
+        "hits": 19,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.42933
+      },
+      "balanced-3": {
+        "correct": 1195,
+        "tested": 3000,
+        "hits": 18,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.39833
+      },
+      "balanced-234": {
+        "correct": 1086,
+        "tested": 3000,
+        "hits": 17,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.362
+      },
+      "centroid-3": {
+        "correct": 1270,
+        "tested": 3000,
+        "hits": 19,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.42333
+      },
+      "centroid-234": {
+        "correct": 1335,
+        "tested": 3000,
+        "hits": 20,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.445
+      },
+      "nearest-3": {
+        "correct": 1129,
+        "tested": 3000,
+        "hits": 17,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.37633
+      },
+      "nearest-234": {
+        "correct": 1129,
+        "tested": 3000,
+        "hits": 17,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.37633
+      },
+      "ridge-3": {
+        "correct": 1257,
+        "tested": 3000,
+        "hits": 19,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.419
+      },
+      "ridge-234": {
+        "correct": 1026,
+        "tested": 3000,
+        "hits": 16,
+        "groups": 46,
+        "abstained": 0,
+        "accuracy": 0.342
+      }
+    },
+    "nested": {
+      "correct": 1133,
+      "tested": 3000,
+      "hits": 17,
+      "groups": 46,
+      "abstained": 0,
+      "accuracy": 0.37767
+    },
+    "selections": {
+      "centroid-234": 32,
+      "original": 11,
+      "ridge-3": 3
+    },
+    "paired": {
+      "gained": 2,
+      "lost": 1,
+      "bothRight": 18,
+      "bothWrong": 25
+    }
+  },
+  "city": {
+    "folds": 6,
+    "scores": {
+      "original": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "balanced-3": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "balanced-234": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "centroid-3": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "centroid-234": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "nearest-3": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "nearest-234": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "ridge-3": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      },
+      "ridge-234": {
+        "correct": 3000,
+        "tested": 3000,
+        "hits": 187,
+        "groups": 187,
+        "abstained": 0,
+        "accuracy": 1
+      }
+    },
+    "nested": {
+      "correct": 3000,
+      "tested": 3000,
+      "hits": 187,
+      "groups": 187,
+      "abstained": 0,
+      "accuracy": 1
+    },
+    "selections": {
+      "centroid-234": 6
+    },
+    "paired": {
+      "gained": 0,
+      "lost": 0,
+      "bothRight": 187,
+      "bothWrong": 0
+    }
+  }
+}

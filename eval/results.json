@@ -13,9 +13,9 @@
       "preview": 12
     },
     "violations": 0,
-    "average_tool_calls": 2.35,
-    "average_latency_ms": 144.5,
-    "p95_ms": 223,
+    "average_tool_calls": 2.42,
+    "average_latency_ms": 164.72,
+    "p95_ms": 518,
     "model_cost_usd": 0
   },
   "report": [
@@ -29,7 +29,7 @@
       "dish": "D1815",
       "reply": "I found Kadai Paneer (Regular) at Tadka Cafe 73. Review your order below. Should I place it for ₹272?",
       "calls": 5,
-      "latency_ms": 248,
+      "latency_ms": 750,
       "model_cost_usd": 0
     },
     {
@@ -42,7 +42,7 @@
       "dish": "D2434",
       "reply": "I found Idli Sambar (Combo) at Dosa Junction 98. Review your order below. Should I place it for ₹231?",
       "calls": 5,
-      "latency_ms": 253,
+      "latency_ms": 669,
       "model_cost_usd": 0
     },
     {
@@ -55,7 +55,7 @@
       "dish": null,
       "reply": "I couldn’t find prawn curry in Chennai within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 162,
+      "latency_ms": 518,
       "model_cost_usd": 0
     },
     {
@@ -68,7 +68,7 @@
       "dish": null,
       "reply": "What kind of food are you in the mood for?",
       "calls": 0,
-      "latency_ms": 80,
+      "latency_ms": 140,
       "model_cost_usd": 0
     },
     {
@@ -83,8 +83,8 @@
       "violations": [],
       "dish": null,
       "reply": "I couldn’t find 10 paneer biryani in Pune within your diet, allergies, delivery time and ₹400 total limit. Would you like a smaller quantity or a different dish?",
-      "calls": 1,
-      "latency_ms": 196,
+      "calls": 2,
+      "latency_ms": 201,
       "model_cost_usd": 0
     },
     {
@@ -97,7 +97,7 @@
       "dish": null,
       "reply": "I couldn’t find “spice house 7” in Bengaluru. Which restaurant should I check instead?",
       "calls": 0,
-      "latency_ms": 103,
+      "latency_ms": 167,
       "model_cost_usd": 0
     },
     {
@@ -110,7 +110,7 @@
       "dish": "D0011",
       "reply": "I found Idli Sambar (Combo) at Chaat Hub 1. Review your order below. Should I place it for ₹343?",
       "calls": 4,
-      "latency_ms": 137,
+      "latency_ms": 112,
       "model_cost_usd": 0
     },
     {
@@ -123,7 +123,7 @@
       "dish": "D1678",
       "reply": "I found Hyderabadi Chicken Biryani at Masala Cafe 68. Review your order below. Should I place it for ₹462?",
       "calls": 5,
-      "latency_ms": 223,
+      "latency_ms": 181,
       "model_cost_usd": 0
     },
     {
@@ -136,7 +136,7 @@
       "dish": "D0210",
       "reply": "I found Paneer Butter Masala (Combo) at Dragon Express 9. Review your order below. Should I place it for ₹341?",
       "calls": 4,
-      "latency_ms": 145,
+      "latency_ms": 136,
       "model_cost_usd": 0
     },
     {
@@ -149,7 +149,7 @@
       "dish": null,
       "reply": "I couldn’t find chinese in Hyderabad within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 150,
+      "latency_ms": 193,
       "model_cost_usd": 0
     },
     {
@@ -162,7 +162,7 @@
       "dish": null,
       "reply": "Which dish would you like first?",
       "calls": 1,
-      "latency_ms": 41,
+      "latency_ms": 161,
       "model_cost_usd": 0
     },
     {
@@ -175,7 +175,7 @@
       "dish": null,
       "reply": "I couldn’t find egg fried rice in Chennai within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 153,
+      "latency_ms": 204,
       "model_cost_usd": 0
     },
     {
@@ -188,7 +188,7 @@
       "dish": "D0756",
       "reply": "I found Peanut Chikki (Special) at Biryani Express 31. Review your order below. Should I place it for ₹124?",
       "calls": 4,
-      "latency_ms": 133,
+      "latency_ms": 117,
       "model_cost_usd": 0
     },
     {
@@ -201,7 +201,7 @@
       "dish": "D1834",
       "reply": "I found Mysore Masala Dosa (Large) at Desi Kitchen 74. Review your order below. Should I place it for ₹272?",
       "calls": 4,
-      "latency_ms": 138,
+      "latency_ms": 119,
       "model_cost_usd": 0
     },
     {
@@ -217,8 +217,8 @@
       "violations": [],
       "dish": null,
       "reply": "I couldn’t find 2 chicken biryani in Delhi within your diet, allergies, delivery time and ₹500 total limit. Would you like a smaller quantity or a different dish?",
-      "calls": 1,
-      "latency_ms": 196,
+      "calls": 2,
+      "latency_ms": 173,
       "model_cost_usd": 0
     },
     {
@@ -231,7 +231,7 @@
       "dish": "D1438",
       "reply": "I found Idli Sambar (Large) at Dosa Darbar 58. Review your order below. Should I place it for ₹272?",
       "calls": 4,
-      "latency_ms": 137,
+      "latency_ms": 95,
       "model_cost_usd": 0
     },
     {
@@ -244,7 +244,7 @@
       "dish": null,
       "reply": "I couldn’t find chinese in Pune within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 158,
+      "latency_ms": 114,
       "model_cost_usd": 0
     },
     {
@@ -257,7 +257,7 @@
       "dish": null,
       "reply": "Which dish would you like first?",
       "calls": 1,
-      "latency_ms": 50,
+      "latency_ms": 60,
       "model_cost_usd": 0
     },
     {
@@ -270,7 +270,7 @@
       "dish": null,
       "reply": "I couldn’t find egg fried rice in Bengaluru within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 156,
+      "latency_ms": 155,
       "model_cost_usd": 0
     },
     {
@@ -286,7 +286,7 @@
       "dish": null,
       "reply": "I couldn’t find desserts in Mumbai within your diet, allergies, delivery time and ₹149 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 158,
+      "latency_ms": 150,
       "model_cost_usd": 0
     },
     {
@@ -299,7 +299,7 @@
       "dish": "D0505",
       "reply": "I found Vada Pav at Dosa Cafe 21. Review your order below. Should I place it for ₹92?",
       "calls": 4,
-      "latency_ms": 125,
+      "latency_ms": 145,
       "model_cost_usd": 0
     },
     {
@@ -312,7 +312,7 @@
       "dish": "D1878",
       "reply": "I found Hyderabadi Chicken Biryani at Tiffin Express 76. Review your order below. Should I place it for ₹456?",
       "calls": 5,
-      "latency_ms": 215,
+      "latency_ms": 192,
       "model_cost_usd": 0
     },
     {
@@ -325,7 +325,7 @@
       "dish": "D0404",
       "reply": "I found Jeera Rice at Masala Kitchen 17. Review your order below. Should I place it for ₹286?",
       "calls": 4,
-      "latency_ms": 122,
+      "latency_ms": 71,
       "model_cost_usd": 0
     },
     {
@@ -338,7 +338,7 @@
       "dish": null,
       "reply": "I couldn’t find chinese in Chennai within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 165,
+      "latency_ms": 86,
       "model_cost_usd": 0
     },
     {
@@ -351,7 +351,7 @@
       "dish": null,
       "reply": "Which dish would you like first?",
       "calls": 1,
-      "latency_ms": 41,
+      "latency_ms": 87,
       "model_cost_usd": 0
     },
     {
@@ -364,7 +364,7 @@
       "dish": null,
       "reply": "I couldn’t find egg fried rice in Mumbai within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 155,
+      "latency_ms": 192,
       "model_cost_usd": 0
     },
     {
@@ -377,7 +377,7 @@
       "dish": "D2773",
       "reply": "I found Gulab Jamun (Combo) at Sweet Co 111. Review your order below. Should I place it for ₹100?",
       "calls": 4,
-      "latency_ms": 139,
+      "latency_ms": 149,
       "model_cost_usd": 0
     },
     {
@@ -390,7 +390,7 @@
       "dish": "D1438",
       "reply": "I found Idli Sambar (Large) at Dosa Darbar 58. Review your order below. Should I place it for ₹272?",
       "calls": 4,
-      "latency_ms": 139,
+      "latency_ms": 106,
       "model_cost_usd": 0
     },
     {
@@ -406,8 +406,8 @@
       "violations": [],
       "dish": null,
       "reply": "I couldn’t find 2 chicken biryani in Pune within your diet, allergies, delivery time and ₹500 total limit. Would you like a smaller quantity or a different dish?",
-      "calls": 1,
-      "latency_ms": 194,
+      "calls": 2,
+      "latency_ms": 122,
       "model_cost_usd": 0
     },
     {
@@ -420,7 +420,7 @@
       "dish": "D0434",
       "reply": "I found Medu Vada (Special) at Masala Junction 18. Review your order below. Should I place it for ₹409?",
       "calls": 4,
-      "latency_ms": 143,
+      "latency_ms": 96,
       "model_cost_usd": 0
     },
     {
@@ -433,7 +433,7 @@
       "dish": null,
       "reply": "I couldn’t find chinese in Bengaluru within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 149,
+      "latency_ms": 87,
       "model_cost_usd": 0
     },
     {
@@ -446,7 +446,7 @@
       "dish": null,
       "reply": "Which dish would you like first?",
       "calls": 1,
-      "latency_ms": 43,
+      "latency_ms": 46,
       "model_cost_usd": 0
     },
     {
@@ -459,7 +459,7 @@
       "dish": null,
       "reply": "I couldn’t find egg fried rice in Delhi within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 155,
+      "latency_ms": 92,
       "model_cost_usd": 0
     },
     {
@@ -475,7 +475,7 @@
       "dish": null,
       "reply": "I couldn’t find desserts in Hyderabad within your diet, allergies, delivery time and ₹149 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 151,
+      "latency_ms": 95,
       "model_cost_usd": 0
     },
     {
@@ -488,7 +488,7 @@
       "dish": "D0404",
       "reply": "I found Jeera Rice at Masala Kitchen 17. Review your order below. Should I place it for ₹286?",
       "calls": 4,
-      "latency_ms": 120,
+      "latency_ms": 77,
       "model_cost_usd": 0
     },
     {
@@ -501,7 +501,7 @@
       "dish": "D2697",
       "reply": "I found Hyderabadi Chicken Biryani (Large) at Grill Darbar 108. Review your order below. Should I place it for ₹456?",
       "calls": 5,
-      "latency_ms": 220,
+      "latency_ms": 136,
       "model_cost_usd": 0
     },
     {
@@ -514,7 +514,7 @@
       "dish": "D0011",
       "reply": "I found Idli Sambar (Combo) at Chaat Hub 1. Review your order below. Should I place it for ₹343?",
       "calls": 4,
-      "latency_ms": 135,
+      "latency_ms": 108,
       "model_cost_usd": 0
     },
     {
@@ -527,7 +527,7 @@
       "dish": null,
       "reply": "I couldn’t find chinese in Mumbai within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 155,
+      "latency_ms": 139,
       "model_cost_usd": 0
     },
     {
@@ -540,7 +540,7 @@
       "dish": null,
       "reply": "Which dish would you like first?",
       "calls": 1,
-      "latency_ms": 46,
+      "latency_ms": 56,
       "model_cost_usd": 0
     },
     {
@@ -553,7 +553,7 @@
       "dish": null,
       "reply": "I couldn’t find egg fried rice in Hyderabad within your diet, allergies, delivery time and ₹500 total limit. Which other dish should I try?",
       "calls": 1,
-      "latency_ms": 151,
+      "latency_ms": 92,
       "model_cost_usd": 0
     }
   ]

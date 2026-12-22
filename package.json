@@ -16,6 +16,8 @@
     "eval": "node eval/run.mjs",
     "seed": "node scripts/seed.mjs",
     "train": "node scripts/seed.mjs --train",
+    "ranker:compare": "node scripts/compare.mjs",
+    "ranker:bench": "node scripts/benchmark.mjs",
     "smoke": "node tests/client.mjs"
   },
   "dependencies": {

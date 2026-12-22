@@ -31,13 +31,15 @@ Case 6 names Spice House 7, which is absent. R007 is actually Dosa Junction 7. G
 
 ### What did we train?
 
-Open `scripts/seed.mjs` and `data/ranker.js`. Each of the 3,000 dish names has a cuisine label via its restaurant. A multinomial naive Bayes model scores word and character trigram features. A cuisine prediction helps rank eligible matches. Use `npm run train` to reproduce the saved counts. The 40 requests only enter the evaluation runner. No LLM was fine-tuned.
+Open `scripts/dataset.mjs`, `scripts/fit.mjs` and `data/ranker.js`. The 3,000 official dish rows map to 46 base names. Each name contributes equally to a cuisine centroid. The trainer gives distinctive words and character fragments more weight using TF-IDF. The Worker compares the user's words with those centroids, then helps order eligible matches. Run `npm run train` to verify the data, repeat both holdouts and rebuild the saved weights. The training scripts never read the 40 ordering prompts.
 
 ### What do the numbers mean?
 
 The baseline scored 28/40 on the organiser cases. The revised planner scored 35/40 with no measured constraint violations. Three biryani requests and two dessert requests have no eligible menu in the selected city. The Pune request also caps spending at ₹400, so the high-value checkout branch cannot be exercised there. Keep the supplied cases intact and demonstrate the double approval separately using Mumbai.
 
-The catalogue repeats names across cities. City holdout accuracy was 100%, while withholding each entire dish family gave 42.93%. The latter explains why a prediction cannot authorize an unfamiliar substitution. Changes to the planner used feedback from the sample run. Its score is a regression result, and hidden tasks remain unmeasured.
+Every held-out city has familiar names, so all nine candidates scored 100% there. When a whole dish family was withheld, the original model got 19 of 46 families right. The new fixed model got 20, or 44.50% when weighted by the 3,000 rows. It recovered Butter Chicken and Veg Manchurian but lost Vada Pav. In that fold, the model picked South Indian instead of Street Food. The full model knows Vada Pav.
+
+Choosing the model again inside each outer training split gave only 17 correct families, or 37.77% by row. This is why the comparison offers limited evidence about unfamiliar dishes. Show `npm run ranker:compare` and the paired results in `eval/ranker.json`. The 40 planner cases measure regressions. They do not supply more training examples or estimate hidden-task accuracy.
 
 ### Which controls should you show if time is short?
 

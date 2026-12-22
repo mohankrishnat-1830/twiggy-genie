@@ -37,6 +37,8 @@ npm run smoke
 npm run eval
 npm run seed
 npm run train
+npm run ranker:compare
+npm run ranker:bench
 ```
 
 The tests, smoke test and evaluations create their own isolated HTTP listener and in-memory database by default. The smoke test uses the official TypeScript SDK client. The Worker reads the supplied JSON directly. The seed command verifies both file hashes, ID ranges, relationships and the 25 dishes per kitchen. The trained model is committed, so startup needs no training step.
@@ -45,12 +47,33 @@ The tests, smoke test and evaluations create their own isolated HTTP listener an
 
 The [restaurant file](data/restaurants.json) and [dish file](data/dishes.json) are the original JSON entries from `dataset-twiggy_genie_v1.zip`. There are 120 restaurants, 111 open, in six cities with 3,000 dishes across eight cuisines. IDs stay unchanged. For a Bengaluru vegetarian with a ₹500 cap, `get_menu` on `R001` includes `D0001`, Mysore Masala Dosa for ₹343. The closed flag takes precedence over displayed hours. [Health](https://twiggy-genie-mcp.pages.dev/api/health) exposes the catalogue version and counts.
 
-`npm run train` fits a supervised multinomial naive Bayes cuisine ranker from all 3,000 dish names and their restaurant cuisine labels. It saves the [model](data/model.json) with data fingerprints and cross-validation counts. The model helps rank matches and suggest spelling corrections. Server rules control availability and purchases. Training excludes restaurant descriptions and all 40 evaluation requests. The app uses a local dialogue planner and no external LLM.
+### Cuisine ranker
 
-| Validation split | Correct cuisine predictions | Interpretation |
-| --- | ---: | --- |
-| Leave one city out, 6 folds | 3,000 / 3,000 | The same dishes recur in other cities. |
-| Leave one base dish out, 46 folds | 1,288 / 3,000 (42.93%) | A new dish family is harder to classify. Size variants stay together. |
+The local candidate uses **TF-IDF nearest centroids** with words and character sequences of length 2, 3 and 4. It gives each of the 46 distinct base names equal influence within its cuisine. Size variants share a name. The model only uses dish names and their restaurant cuisine labels. No generated examples, restaurant descriptions, organiser requests or external LLMs enter training. A cuisine hint can reorder eligible matches and help suggest a spelling correction. All eligibility and checkout rules still run in the commerce layer.
+
+`npm run train` verifies the official inputs, evaluates the fixed model on raw held-out names and refits [the saved weights](data/model.json). `npm run ranker:compare` regenerates [the comparison](eval/ranker.json), including nested validation. It fits thousands of small models and can take a few minutes. `npm run ranker:bench` measures the current implementations locally.
+
+### Results on 22 December 2026
+
+**City holdout** gave 3,000/3,000 for every candidate over six folds. Every held-out name still appeared in a training city. **Family holdout** removes all rows of a base name across all cities, one family per fold. The accuracy below weights rows as in the December 21 baseline. The family count gives each of the 46 names one vote. Both views include whole words. The character column gives the lengths of boundary-padded character sequences.
+
+| Classifier | Characters | Correct rows | Accuracy | Families correct | Known name p50 / p95 (µs) | Held-out family p50 / p95 (µs) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Original multinomial Bayes | 3 | 1,288 | 42.93% | 19 | 6.28 / 21.17 | 6.26 / 24.19 |
+| Family-balanced Bayes | 3 | 1,195 | 39.83% | 18 | 6.75 / 18.29 | 6.79 / 23.18 |
+| Family-balanced Bayes | 2–4 | 1,086 | 36.20% | 17 | 17.32 / 126.03 | 19.33 / 168.57 |
+| TF-IDF nearest centroid | 3 | 1,270 | 42.33% | 19 | 1.76 / 4.48 | 3.73 / 15.53 |
+| **TF-IDF nearest centroid** | **2–4** | **1,335** | **44.50%** | **20** | **3.58 / 9.34** | **8.50 / 39.98** |
+| TF-IDF nearest neighbour | 3 | 1,129 | 37.63% | 17 | 8.20 / 36.20 | 11.10 / 48.55 |
+| TF-IDF nearest neighbour | 2–4 | 1,129 | 37.63% | 17 | 17.53 / 123.20 | 31.17 / 329.61 |
+| TF-IDF ridge | 3 | 1,257 | 41.90% | 19 | 7.79 / 27.88 | 11.37 / 50.38 |
+| TF-IDF ridge | 2–4 | 1,026 | 34.20% | 16 | 18.97 / 137.19 | 33.55 / 345.43 |
+
+The highest fixed score improved by **47 rows, or 1.57 percentage points**. Butter Chicken and Veg Manchurian became correct. Vada Pav went from Street Food to South Indian when its entire family was withheld. Both models got 18 families right and missed 25. All 46 families are known to the fully fitted model.
+
+**Selection uncertainty matters.** The table is a development comparison. In a separate nested calculation, each outer fold chose its model using only inner family holdouts of the training partition. This procedure scored **1,133/3,000 (37.77%)**, or 17/46 families, and 100% on city holdout. The wide centroid won 32 of 46 inner contests, the original Bayes model won 11 and trigram ridge won three. With only 46 independent name groups, the fixed winner's small lead is weak evidence for unseen menus. An independent set of new official dish families would be needed to confirm it.
+
+Timings use Node 24.24.0 on Linux x64. Each model and condition ran two warm-up passes and six measured passes over the same 3,000 official names, alternating model order. The 18,000 calls per condition include normalization and scoring. They exclude fitting, model loading, HTTP and chat. The centroid caches spelling fragments of training words only. New words cost more to process. Timings vary with host load.
 
 Accounts and profile preferences survive the catalogue change. The old carts, shared links and pending approvals expire at this boundary. Older receipts stay outside active history and reorder suggestions.
 
@@ -134,6 +157,10 @@ The [40 organiser intents](eval/intents.json) are unchanged. These are regressio
 | Local initial | 28/40 | 0 | 1.90 | 133.75 ms | 218 ms | US$0 |
 | Local after fixes | 35/40 | 0 | 2.35 | 144.50 ms | 223 ms | US$0 |
 | Public URL | 35/40 | 0 | 2.35 | 708.27 ms | 1,275 ms | US$0 |
+
+A paired local replay on 22 December compared commit `93106a2` to the fixed centroid. Both scored 35/40 with zero constraint violations, 2.35 tool calls per task and zero model API fees. All 40 responses, dish choices, outcomes and call counts matched after omitting timing. Mean / p95 task latency was 417.95 / 1,275 ms before and 397.73 / 1,580 ms after. This single run includes simulated streaming delays and cannot establish an end-to-end speedup. The public URL row above describes the earlier deployment.
+
+A separate check compared the 135 recognized menu phrases in both versions. Only the ranking hints for “chicken” and “egg” changed. For these two queries across six cities, 8 of 12 default previews differed. All 24 explicit cheapest or fastest choices matched. These probes used a non-vegetarian profile with a ₹800 budget and stopped at the preview. For example, “Order egg” in Mumbai changed from Egg Biryani at ₹184 to Egg Fried Rice at ₹286. The higher price is one reason to keep confirmation mandatory.
 
 Five requests remain unfulfilled. Case 5 asks for ten paneer biryanis in Pune under a ₹400 profile cap. Cases 15 and 29 request chicken biryani in Delhi and Pune. Cases 20 and 34 request desserts in Mumbai and Hyderabad. These cities have no open menu for the respective requests. Genie keeps the cart empty and offers to revise the request. Those five cases receive no success credit. The high-value flow is tested separately with 12 paneer biryanis in Mumbai and a ₹5,000 cap.
 

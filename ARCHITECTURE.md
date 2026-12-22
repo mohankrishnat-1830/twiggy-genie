@@ -31,7 +31,10 @@ flowchart TD
 | worker/group.js | Authorizes short-lived, add-only invitations. |
 | web/app.js | Renders chat, cart, voice, preferences, order events and connection checks. |
 | data/catalogue.js | Maps organiser JSON to tool fields, keeping original IDs and excluding descriptions. |
-| scripts/seed.mjs | Validates v1 file hashes and trains the model offline. |
+| scripts/dataset.mjs | Checks v1 hashes, IDs, counts and joins dishes to their kitchen labels. |
+| scripts/fit.mjs and scripts/seed.mjs | Group name variants and fit the sparse cuisine model offline. |
+| scripts/classifiers.mjs and scripts/validation.mjs | Compare fixed classifiers and test the selection rule with nested group splits. |
+| scripts/compare.mjs and scripts/benchmark.mjs | Write the accuracy report and measure warm per-call inference. |
 | data/ranker.js | Computes shared tokens and scores cuisine labels. |
 | scripts/sqlite.mjs | Maps the D1 methods used by the application to Node SQLite for local use. |
 
@@ -67,9 +70,21 @@ The external MCP protocol conveys capabilities and structured data. An arbitrary
 
 ## Fitting and serving the model
 
-`npm run train` verifies the SHA-256 values of the two catalogue files, then joins each dish to its restaurant via `restaurant_id`. Only the dish name becomes input and the kitchen cuisine becomes the label. A city and a normalized base dish name are group identifiers for cross-validation. Size suffixes are removed. Every example contributes word tokens and boundary-padded character trigrams. The model stores class counts and token frequencies. It uses the log class prior plus the sum of log conditional probabilities with add-one smoothing. Queries with no known tokens return no prediction.
+The official catalogue supplies all 3,000 examples. The loader verifies both SHA-256 fingerprints, maps each restaurant ID to its cuisine and city, and passes only the dish name to the feature extractor. Cuisine is the training label. City is a split key. Neither the restaurant description nor any order, evaluation prompt, expected answer, price, location or identifier is a feature. The training command has no external service or model dependency.
 
-Two group splits measure different things. Holding out one city at a time keeps identical menu families in other cities. Holding out every occurrence of a base dish removes those duplicates. Both splits train fresh counts for each fold, then the shipped model refits all 3,000 rows. The count table is deterministic. The Worker reads the saved file once. A prediction can reorder matching restaurants when no explicit cuisine, cheapest or fastest preference is specified. A likely typo prompts a question. Untrusted restaurant descriptions and evaluation requests never enter training.
+### Validation and selection
+
+A family is the lowercased, trimmed name without a final Regular, Special, Large or Combo suffix in parentheses. Other qualifiers remain part of the name. Splits are made before aggregating duplicates. Every family has one cuisine in v1. Each fold builds its own vocabulary, document frequencies, class statistics and weights from its training rows. Grouped comparison scores weight predictions by their original row count. The training command also scores all held-out raw names individually with the serving function. Abstentions count as misses.
+
+The original model uses row frequencies, empirical priors and add-one smoothing. The alternate Bayes model uses one observation per family and uniform class priors. The other candidates use unit-length TF-IDF vectors and choose either the nearest individual family, the nearest class centroid, or the largest ridge-regression score. Ridge uses one-hot targets and a fixed penalty of one. The comparison uses the same word features in both views, with boundary-padded trigrams alone or character grams of lengths two through four.
+
+For each outer fold, the selection procedure tries each candidate on inner leave-one-family-out folds of the outer training data. It takes the highest correct row count, breaks ties by the fixed candidate order, refits on the outer training set and scores the held-out rows. The outer fold can be a whole family or a whole city. The nested score measures this selection procedure. Choosing a single recipe on the complete development comparison and reporting its winning score introduces selection optimism, so the [report](eval/ranker.json) shows both. No independent catalogue of new families is available.
+
+### Serving the fixed model
+
+Each distinct training name contributes one vector. A token that occurs in a name gets binary term frequency and an inverse document frequency of `1 + log((1 + number of families) / (1 + families containing the token))`. The trainer normalizes each vector, sums by cuisine and normalizes each sum. Multiplying the resulting centroid weights by query IDF ahead of time lets the Worker add sparse weights for unique query tokens. Each term stores alternating class indices and weights. A query's length factor is shared across cuisines and drops out of the comparison.
+
+The Worker loads the saved weights once. A per-model cache stores spelling fragments only for known training words. It never stores free-form prompts, inferred labels or unknown words. At least one known whole word or trigram is required. A prediction can reorder already eligible matches when the user has no explicit cuisine, cheapest or fastest preference. A spelling suggestion requires a question. Eligibility, cart changes and confirmations remain in the commerce handlers.
 
 ## Conversation and streaming
 

@@ -14,7 +14,16 @@ export async function smoke(base) {
       }),
     )
     const { tools } = await client.listTools()
-    assert.equal(tools.length, 8)
+    assert.deepEqual(tools.map((t) => t.name).sort(), [
+      'add_to_cart',
+      'cancel_order',
+      'get_menu',
+      'place_order',
+      'preview_order',
+      'search_restaurants',
+      'track_order',
+      'view_cart',
+    ])
     for (const tool of tools) {
       assert.equal(tool.inputSchema.type, 'object')
       assert.equal(tool.outputSchema.type, 'object')

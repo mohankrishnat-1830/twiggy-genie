@@ -6,7 +6,9 @@
   "private": true,
   "author": "Mohan Krishna T",
   "license": "UNLICENSED",
-  "engines": {"node": ">=22.16"},
+  "engines": {
+    "node": ">=22.16"
+  },
   "scripts": {
     "dev": "node scripts/local.mjs",
     "start": "node scripts/local.mjs",
@@ -16,16 +18,21 @@
     "eval": "node eval/run.mjs",
     "seed": "node scripts/seed.mjs",
     "train": "node scripts/seed.mjs --train",
+    "ranker:compare": "node scripts/compare.mjs",
+    "ranker:bench": "node scripts/benchmark.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "check": "npm run seed && npm run build && npm run validate && npm test && npm run smoke && node tests/catalogue.mjs && npm run eval",
     "smoke": "node tests/client.mjs"
   },
   "dependencies": {
-    "zod": "^4.1.12",
-    "lucide": "^0.562.0",
     "@fontsource-variable/dm-sans": "^5.2.6",
-    "@fontsource-variable/manrope": "^5.2.6"
+    "@fontsource-variable/manrope": "^5.2.6",
+    "lucide": "^0.562.0",
+    "zod": "^4.1.12"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
-    "esbuild": "^0.27.0"
+    "esbuild": "^0.27.0",
+    "playwright": "1.66.1"
   }
 }

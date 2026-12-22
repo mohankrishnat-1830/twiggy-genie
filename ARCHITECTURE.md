@@ -31,9 +31,80 @@ flowchart TD
 | worker/group.js | Authorizes short-lived, add-only invitations. |
 | web/app.js | Renders chat, cart, voice, preferences, order events and connection checks. |
 | data/catalogue.js | Maps organiser JSON to tool fields, keeping original IDs and excluding descriptions. |
-| scripts/seed.mjs | Validates v1 file hashes and trains the model offline. |
+| scripts/dataset.mjs | Checks v1 hashes, IDs, counts and joins dishes to their kitchen labels. |
+| scripts/fit.mjs and scripts/seed.mjs | Group name variants and fit the sparse cuisine model offline. |
+| scripts/classifiers.mjs and scripts/validation.mjs | Compare fixed classifiers and test the selection rule with nested group splits. |
+| scripts/compare.mjs and scripts/benchmark.mjs | Write the accuracy report and measure warm per-call inference. |
 | data/ranker.js | Computes shared tokens and scores cuisine labels. |
 | scripts/sqlite.mjs | Maps the D1 methods used by the application to Node SQLite for local use. |
+
+## Data model
+
+The [migrations](drizzle/) create four application tables. The catalogue is a pair of verified, read-only JSON files. The diagram shows logical ownership, including the join between the two catalogue files.
+
+```mermaid
+erDiagram
+    USERS ||--o{ SESSIONS : owns
+    USERS ||--o{ ORDERS : places
+    RESTAURANTS ||--|{ DISHES : offers
+    USERS {
+        text id PK
+        text email UK
+        text password
+        text profile
+        text state
+        integer revision
+        text last_write
+        text group_hash UK
+        integer created
+    }
+    SESSIONS {
+        text digest PK
+        text user_id FK
+        integer expires
+        integer personal
+    }
+    ORDERS {
+        text id PK
+        text user_id FK
+        text receipt
+        integer placed
+        integer cancelled
+    }
+    RATE_LIMITS {
+        text bucket PK
+        integer count
+        integer expires
+    }
+    RESTAURANTS {
+        text id PK
+        text city
+        text cuisine
+        boolean is_open
+    }
+    DISHES {
+        text id PK
+        text restaurant_id FK
+        text name
+        integer price
+        integer prep_minutes
+    }
+```
+
+- `users.profile` stores city, address, coordinates, diet, excluded allergens and default budget. Guest and evaluation users have no email or password. For registered users `password` stores a per-user salt and derived hash.
+- `users.state` stores the catalogue version, dish IDs and quantities, cart limits, clarification context, optional group invitation hash and expiry, and the latest confirmation snapshot. A pending `hold` lets a user remove an incompatible line while checkout stays blocked.
+- `sessions.digest` is the lookup key for an expiring session. The `personal` flag allows a user to revoke a personal MCP credential independently. `rate_limits` counts actions in minute buckets independently of account ownership.
+- `orders.receipt` stores the catalogue version, address, city and a priced cart snapshot. The order simulator computes the status from timestamps on each read. A receipt retains the original names, quantities and prices.
+
+## Design trade-offs
+
+| Decision | Benefit | Cost or limit |
+| --- | --- | --- |
+| Call the same validated handlers from MCP, REST and chat | One enforcement point for eligibility, ownership and consent. Chat avoids an HTTP round trip per tool. | The planner runs in the Worker process. SDK tests separately cover the HTTP transport. |
+| Store cart state on the user with a revision check | Cart changes and approval invalidation commit together. | Competing writers may get a conflict and must refresh. One account has one active cart. |
+| Fit a compact local classifier and parse ordering actions in code | Reproducible ranking without an external model call. Eligibility checks run before ranking. | The vocabulary is finite and only 46 independent dish families inform the model. |
+| Compare three sorted searches | A fast or cheap dish can be absent from a kitchen’s five highest-rated results. Each sort exposes its own leading candidates. | Three calls per comparison. Results describe eligible returned dishes. |
+| Simulate time from stored timestamps and push changes with SSE | No separate scheduler. Progress continues when clients disconnect. | Each connected client reads the current order about every two seconds. This is a simulator with a fixed clock. |
 
 ## Storage and ownership
 
@@ -67,15 +138,35 @@ The external MCP protocol conveys capabilities and structured data. An arbitrary
 
 ## Fitting and serving the model
 
-`npm run train` verifies the SHA-256 values of the two catalogue files, then joins each dish to its restaurant via `restaurant_id`. Only the dish name becomes input and the kitchen cuisine becomes the label. A city and a normalized base dish name are group identifiers for cross-validation. Size suffixes are removed. Every example contributes word tokens and boundary-padded character trigrams. The model stores class counts and token frequencies. It uses the log class prior plus the sum of log conditional probabilities with add-one smoothing. Queries with no known tokens return no prediction.
+The official catalogue supplies all 3,000 examples. The loader verifies both SHA-256 fingerprints, maps each restaurant ID to its cuisine and city, and passes only the dish name to the feature extractor. Cuisine is the training label. City is a split key. Neither the restaurant description nor any order, evaluation prompt, expected answer, price, location or identifier is a feature. The training command has no external service or model dependency.
 
-Two group splits measure different things. Holding out one city at a time keeps identical menu families in other cities. Holding out every occurrence of a base dish removes those duplicates. Both splits train fresh counts for each fold, then the shipped model refits all 3,000 rows. The count table is deterministic. The Worker reads the saved file once. A prediction can reorder matching restaurants when no explicit cuisine, cheapest or fastest preference is specified. A likely typo prompts a question. Untrusted restaurant descriptions and evaluation requests never enter training.
+### Validation and selection
+
+A family is the lowercased, trimmed name without a final Regular, Special, Large or Combo suffix in parentheses. Other qualifiers remain part of the name. Splits are made before aggregating duplicates. Every family has one cuisine in v1. Each fold builds its own vocabulary, document frequencies, class statistics and weights from its training rows. Grouped comparison scores weight predictions by their original row count. The training command also scores all held-out raw names individually with the serving function. Abstentions count as misses.
+
+The original model uses row frequencies, empirical priors and add-one smoothing. The alternate Bayes model uses one observation per family and uniform class priors. The other candidates use unit-length TF-IDF vectors and choose either the nearest individual family, the nearest class centroid, or the largest ridge-regression score. Ridge uses one-hot targets and a fixed penalty of one. The comparison uses the same word features in both views, with boundary-padded trigrams alone or character grams of lengths two through four.
+
+For each outer fold, the selection procedure tries each candidate on inner leave-one-family-out folds of the outer training data. It takes the highest correct row count, breaks ties by the fixed candidate order, refits on the outer training set and scores the held-out rows. The outer fold can be a whole family or a whole city. The nested score measures this selection procedure. Choosing a single recipe on the complete development comparison and reporting its winning score introduces selection optimism, so the [report](eval/ranker.json) shows both. No independent catalogue of new families is available.
+
+### Serving the fixed model
+
+Each distinct training name contributes one vector. A token that occurs in a name gets binary term frequency and an inverse document frequency of `1 + log((1 + number of families) / (1 + families containing the token))`. The trainer normalizes each vector, sums by cuisine and normalizes each sum. Multiplying the resulting centroid weights by query IDF ahead of time lets the Worker add sparse weights for unique query tokens. Each term stores alternating class indices and weights. A query's length factor is shared across cuisines and drops out of the comparison.
+
+The Worker loads the saved weights once. A per-model cache stores spelling fragments only for known training words. It never stores free-form prompts, inferred labels or unknown words. At least one known whole word or trigram is required. A prediction can reorder already eligible matches when the user has no explicit cuisine, cheapest or fastest preference. A spelling suggestion requires a question. Eligibility, cart changes and confirmations remain in the commerce handlers.
 
 ## Conversation and streaming
 
 Genie builds a vocabulary of contiguous menu phrases and resolves longer matches before shorter ones. It distinguishes a food name from a restaurant name, extracts budgets and delivery durations separately, and applies diet and allergen restrictions before ranking. An unknown restaurant triggers one clarification. A general meal request searches eligible food across cuisines. A compatible order produces a preview. Only an affirmative reply referencing an active review can enter the checkout branch. Free-form catalogue descriptions cannot trigger a transition.
 
 Genie calls the same in-process registry as the MCP endpoint. Zod validates both directions. Streamed tool events surround the real handler and record elapsed time. Text is composed locally and streamed in short chunks. Closing a tab stops its stream. Status derives from elapsed time, so a restart or disconnected tab cannot freeze an order.
+
+### When Genie asks and when it acts
+
+An unknown restriction, multiple competing dishes or an ambiguous cart edit produces one question. A request to compare runs the same eligible search sorted by price, ETA and dish rating. The planner groups repeated winners by dish ID, saves the exact offered IDs, quantities and limits, and waits for a selection. A choice such as “2” or “the fastest one” resolves against those saved IDs before any quantity edit. If a requested quantity is unaffordable, the planner can offer fewer portions of the same dish. An offer alone never adds an item.
+
+When a user changes their diet, exclusions, ETA or spending limit after a preview, the old approval is invalidated. `reconcile` tests the entire cart. Compatible limits become active. Conflicting limits go into a hold. A held cart remains visible and can be repaired by removing items, making a compatible replacement or reducing an excessive quantity. Both preview and placement enforce the hold in the tool registry. An unverifiable restriction on an existing cart requires clearing it. The UI countdown is advisory. The server deadline is authoritative, including on the second confirmation.
+
+The app streams the tool events as the handlers run. It then emits the prepared reply in chunks of up to four words, pausing 9 ms between chunks. Chat latency therefore includes deliberate pacing and differs from classifier inference latency.
 
 | Elapsed simulator time | Status | Cancellation |
 | --- | --- | --- |

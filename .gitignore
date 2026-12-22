@@ -4,6 +4,7 @@ node_modules/
 .local/
 .wrangler/
 .env*
+!.env.example
 *.sqlite*
 .DS_Store
 coverage/

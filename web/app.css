@@ -1303,6 +1303,10 @@ dialog code {
   .brand {
     font-size: 1.3rem;
   }
+  nav button {
+    padding-inline: 4px;
+    gap: 4px;
+  }
   .prompts button {
     padding: 8px 9px;
   }
@@ -1334,5 +1338,112 @@ dialog code {
   .preferences {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+.option .reason {
+  display: block;
+  color: #196f49;
+  font-size: 0.8rem;
+  font-weight: 750;
+  margin-bottom: 4px;
+}
+.option strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.option > svg {
+  flex: none;
+  color: var(--deep);
+  width: 19px;
+}
+.breakdown {
+  margin-top: 14px;
+  background: #f1f8f3;
+  padding: 10px 12px;
+  color: #235b41;
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+.breakdown > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.breakdown > div + div {
+  margin-top: 4px;
+}
+.breakdown svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.review-time {
+  display: block;
+  margin-top: 7px;
+  font-size: 0.81rem;
+  font-variant-numeric: tabular-nums;
+}
+.recap, .trace {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .prompts button {
+    padding-inline: 9px;
+    font-size: 0.82rem;
+  }
+  .extra .actions button {
+    padding: 11px 12px;
+  }
+}
+
+@media (max-width: 720px) {
+  .option {
+    position: relative;
+    display: block;
+    margin-top: 10px;
+  }
+  .option strong,
+  .option .reason {
+    padding-right: 66px;
+  }
+  .option > b,
+  .option > svg {
+    position: absolute;
+    top: 13px;
+    right: 34px;
+  }
+  .option > svg {
+    right: 10px;
+    height: 20px;
+  }
+  .option small {
+    line-height: 1.32;
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 365px), (max-width: 720px) and (max-height: 730px) {
+  #welcome {
+    padding: 8px 0;
+  }
+  .mascot {
+    width: 80px;
+    margin-bottom: 4px;
+  }
+  .picks {
+    margin: 14px auto;
+  }
+  .photo {
+    aspect-ratio: 1;
+  }
+  .prompts {
+    grid-template-columns: 1fr 1.2fr;
+    gap: 6px;
+  }
+  .prompts button {
+    justify-content: center;
+    font-size: 0.78rem;
+    gap: 4px;
+    padding: 8px 5px;
   }
 }

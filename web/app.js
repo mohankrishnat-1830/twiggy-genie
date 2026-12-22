@@ -32,6 +32,7 @@ import {
   Trash2,
   AudioLines,
   IndianRupee,
+  Scale,
 } from 'lucide'
 const icons = {
   MessageCircle,
@@ -65,6 +66,7 @@ const icons = {
   Trash2,
   AudioLines,
   IndianRupee,
+  Scale,
 }
 const $ = (q) => document.querySelector(q)
 const all = (q) => [...document.querySelectorAll(q)]
@@ -146,8 +148,12 @@ async function request(path, method = 'GET', data, stream = false) {
 }
 async function refresh() {
   const previous = state.user?.cart
-  state.user = await request('me')
+  const ticket = (state.refreshTicket = crypto.randomUUID())
+  const me = await request('me')
+  if (ticket !== state.refreshTicket) return
+  state.user = me
   if (!state.user.canConfirm) {
+    stopReviewClock()
     state.review = undefined
     all('#messages .actions [data-say]').forEach((b) => (b.disabled = true))
   }
@@ -255,6 +261,93 @@ function renderCart(c) {
       '</button></div>',
   )
 }
+function reviewDetails(c) {
+  const prep = Math.max(...c.items.map((d) => d.prep_minutes))
+  const travel = c.restaurant.travel_minutes
+  const remaining = price(c.budget - c.total)
+  return (
+    '<div class="breakdown"><div>' +
+    icon('Clock3') +
+    '<span>' +
+    prep +
+    ' min prep + ' +
+    travel +
+    ' min travel · ' +
+    c.restaurant.distance_km +
+    ' km</span></div><div>' +
+    icon('Wallet') +
+    '<span>' +
+    remaining +
+    ' left from your ' +
+    price(c.budget) +
+    ' limit</span></div></div>'
+  )
+}
+
+function optionCard(d, i) {
+  const quantity = d.quantity || 1
+  const reason = d.reasons?.length ? '<span class="reason">' + esc(d.reasons.join(' · ')) + '</span>' : ''
+  const allergens = d.allergens.length
+    ? 'Contains ' + esc(d.allergens.join(', ').replaceAll('_', ' '))
+    : 'No listed allergens'
+  return (
+    '<button class="option" data-say="' +
+    ['First one', 'Second one', 'Third one'][i] +
+    '"><span>' +
+    reason +
+    '<strong>' +
+    (quantity > 1 ? quantity + ' × ' : '') +
+    esc(d.name) +
+    '</strong><small>' +
+    esc(d.restaurant) +
+    ' · ★ ' +
+    d.rating.toFixed(1) +
+    ' · ' +
+    d.eta_minutes +
+    ' min</small><small>' +
+    (d.jain ? 'Jain' : d.veg ? 'Veg' : d.kind === 'egg' ? 'Egg' : 'Non-veg') +
+    ' · Spice ' +
+    d.spice +
+    '/5 · ' +
+    allergens +
+    '</small></span><b>' +
+    price(d.price * quantity) +
+    '</b>' +
+    icon('Plus') +
+    '</button>'
+  )
+}
+
+// This is a reminder only. The server checks the deadline again on every approval.
+function stopReviewClock() {
+  clearInterval(state.reviewTimer)
+  const timer = $('#messages .review-time[data-active]')
+  if (timer) {
+    timer.textContent = 'Review closed'
+    delete timer.dataset.active
+  }
+}
+function showReviewClock(container, expiresAt) {
+  const timer = container.querySelector('.review-time')
+  const deadline = Date.parse(expiresAt)
+  if (!timer || !Number.isFinite(deadline)) return
+  timer.dataset.active = 'true'
+  const tick = () => {
+    const seconds = Math.ceil((deadline - Date.now()) / 1000)
+    if (seconds <= 0) {
+      stopReviewClock()
+      state.review = undefined
+      timer.textContent = 'Expired · Review your cart again'
+      container.querySelectorAll('[data-say]').forEach((button) => (button.disabled = true))
+      return
+    }
+    timer.textContent =
+      'Review expires in ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  }
+  state.reviewTimer = setInterval(tick, 1000)
+  tick()
+}
+
 function recap(c, address) {
   return (
     '<div class="recap"><h3>' +
@@ -287,7 +380,9 @@ function recap(c, address) {
       .join('') +
     '<div class="between total"><span>Total</span><b>' +
     price(c.total) +
-    '</b></div></div>'
+    '</b></div>' +
+    reviewDetails(c) +
+    '</div>'
   )
 }
 function orderBlock(o) {
@@ -376,6 +471,7 @@ function scrollDown() {
   $('#feed').scrollTop = $('#feed').scrollHeight
 }
 function resetChat() {
+  stopReviewClock()
   state.review = undefined
   html('#messages', '')
   $('#welcome').hidden = false
@@ -436,6 +532,8 @@ async function send(message, edit) {
   if (!state.user) await ready
   if (!message.trim() || state.busy || !state.user) return
   state.busy = true
+  state.refreshTicket = null
+  stopReviewClock()
   page('chat')
   $('#prompt').value = ''
   $('#prompt').style.height = 'auto'
@@ -474,33 +572,16 @@ async function send(message, edit) {
     if (type === 'done') {
       state.review = data.review_id
       words.textContent = data.text
-      if (data.preview)
+      if (data.preview) {
         extra.innerHTML =
           recap(data.preview, data.address) +
           '<div class="actions"><button class="primary" data-say="Yes">' +
           (data.second ? 'Yes, confirm again' : 'Yes, place order') +
-          '</button><button class="secondary" data-say="No">Not now</button></div>'
-      if (data.options)
-        extra.innerHTML = data.options
-          .map(
-            (d, i) =>
-              '<button class="option" data-say="' +
-              ['First one', 'Second one', 'Third one'][i] +
-              '"><span>' +
-              esc(d.name) +
-              '<small>' +
-              esc(d.restaurant) +
-              ' · ' +
-              d.eta_minutes +
-              ' min · Spice ' +
-              d.spice +
-              '/5</small></span><b>' +
-              price(d.price) +
-              '</b>' +
-              icon('Plus') +
-              '</button>',
-          )
-          .join('')
+          '</button><button class="secondary" data-say="No">Not now</button></div>' +
+          '<small class="review-time" role="timer"></small>'
+        showReviewClock(extra, data.expires_at)
+      }
+      if (data.options) extra.innerHTML = data.options.map(optionCard).join('')
       if (data.order) {
         extra.innerHTML = orderBlock(data.order)
         watch(data.order)

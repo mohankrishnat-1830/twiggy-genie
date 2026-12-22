@@ -72,10 +72,10 @@ function chat(u, input, fromBrowser) {
   )
   return stream(async (emit, stopped) => {
     const result = await converse(u, valid, emit, fromBrowser)
-    for (const part of result.text.match(/(?:\S+\s*){1,3}/g) || []) {
+    for (const part of result.text.match(/(?:\S+\s*){1,4}/g) || []) {
       if (stopped()) return
       emit('delta', { text: part })
-      await pause(18)
+      await pause(9)
     }
     emit('done', { ...result, cart: cart(u.profile, u.state) })
   })

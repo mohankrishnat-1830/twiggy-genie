@@ -18,6 +18,13 @@ const aliases = new Map(
     'ground nut': ['peanut'],
     'pea nut': ['peanut'],
     moongphali: ['peanut'],
+    moongfali: ['peanut'],
+    mungfali: ['peanut'],
+    mungphali: ['peanut'],
+    doodh: ['dairy'],
+    anda: ['egg'],
+    ande: ['egg'],
+    crab: ['shellfish'],
     wheat: ['gluten'],
     soya: ['soy'],
     soybean: ['soy'],
@@ -38,6 +45,7 @@ export function expands(values) {
   const result = new Set()
   for (const word of values.flatMap((v) => v.split(/[,;/&]|\band\b/i))) {
     const k = norm(word)
+      .replace(/\s+/g, ' ')
       .replace(/ allergy$| free$/, '')
       .replace(/s$/, '')
     for (const a of aliases.get(k) || [k]) result.add(a)
@@ -222,4 +230,23 @@ export function tighten(prev, extra) {
   for (const k of ['budget', 'max_eta_minutes'])
     if (extra[k] != null) out[k] = Math.min(extra[k], prev[k] ?? Infinity)
   return out
+}
+
+// A cart must remain readable when a later message tightens the limits.
+// Adopt a limit as soon as the entire cart fits it. Until then, keep the
+// pending limits separately and prevent checkout from every transport.
+export function reconcile(profile, state, limits) {
+  if (limits.unverified) {
+    state.hold = { unverified: true }
+    return
+  }
+  const filters = tighten(state.filters, limits)
+  try {
+    cart(profile, { ...state, filters })
+    state.filters = filters
+    delete state.hold
+  } catch (error) {
+    if (!['DIET_OR_ALLERGEN', 'BUDGET', 'ETA'].includes(error.code)) throw error
+    state.hold = { ...filters, reason: error.code }
+  }
 }

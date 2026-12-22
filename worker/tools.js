@@ -1,7 +1,7 @@
 import { catalogueVersion } from '../data/catalogue.js'
 import { z } from 'zod'
 import { parse, check, diet, allergens, save, sql, emptyState, random } from './store.js'
-import { browse, cart, byId, tighten } from './policy.js'
+import { browse, cart, byId, tighten, reconcile } from './policy.js'
 
 const str = z.string().min(1).max(128),
   num = z.number(),
@@ -176,8 +176,22 @@ tool(
       'QUANTITY',
       'Maximum 50 of each dish.',
     )
-    next.filters = next.lines.length ? tighten(next.filters, a) : {}
-    if (!next.lines.length) delete next.group
+    if (!next.lines.length) {
+      next.filters = {}
+      delete next.hold
+      delete next.group
+    } else {
+      next.filters = tighten(next.filters, a)
+      if (next.hold) {
+        reconcile(u.profile, next, next.hold)
+        // Removing a line remains possible even if other lines still conflict.
+        check(
+          !next.hold || (mode === 'set' && qty === 0),
+          'RESTRICTION',
+          'This cart still conflicts with your limits. Remove the conflicting dishes or clear the cart.',
+        )
+      }
+    }
     next.preview = null
     next.chat = {}
     const value = cart(u.profile, next)
@@ -198,6 +212,7 @@ tool(
     city: str,
   }),
   async (u, _, source) => {
+    check(!u.state.hold, 'RESTRICTION', 'Resolve the cart restriction before checkout.', 409)
     const current = cart(u.profile, u.state)
     check(current.items.length, 'EMPTY', 'Your cart is empty. What would you like to eat?')
     const preview = {
@@ -269,6 +284,7 @@ tool(
       'Preview missing, changed, used or expired. Request a new preview from this client.',
       409,
     )
+    check(!u.state.hold, 'RESTRICTION', 'Resolve the cart restriction before checkout.', 409)
     const current = cart(u.profile, u.state)
     check(
       p.snapshot === JSON.stringify({ cart: current, profile: u.profile }),

@@ -44,19 +44,63 @@ function spelling(food) {
     return candidates.find((k) => predict(model, k) === cuisine) || candidates[0]
   }
 }
-const allergyWords =
-  'tree nuts?|groundnuts?|peanuts?|nuts?|almonds?|walnuts?|cashews?|pistachios?|milk|dairy|lactose|eggs?|gluten|wheat|soy(?:a|beans?)?|coconut|sesame|shellfish|seafood|fish|prawns?|shrimp|moongphali|kaju|badam'
-const avoided = new RegExp(
-  '(?:no |avoid |without |allergic to |allergy to |exclude |free of |bina |nahi |not |, |and )(' +
-    allergyWords +
-    ')\\b|\\b(' +
-    allergyWords +
-    ') (?:free|allergy|nahi|mat|se allergy|ke bina)\\b',
-  'gi',
+// Remove ingredient restrictions before matching dish names. Preserve evidence
+// of unmatched restrictions so "peanuts and mustard" cannot drop the second one.
+const ingredient =
+  /\b(?:tree ?nuts?|ground ?nuts?|pea ?nuts?|nuts?|almonds?|walnuts?|cashews?|pistachios?|milk|dairy|lactose|eggs?|gluten|wheat|soy(?:a|beans?)?|coconut|sesame|shell ?fish|seafood|fish|crabs?|prawns?|shrimp|m(?:oo|u)ng(?:ph|f)ali|kaju|pista|badam|doodh|anda|ande|til)\b/
+const listJoin = /^\s*(?:[,/&+]\s*(?:(?:and|or|aur)\s+)?|(?:and|or|aur)\s+)/
+const nextClause =
+  /^(?:i|im|we|my|for|under|in|within|at|below|no|without|avoid|veg|vegetarian|jain|order|show|make|get|add|give|please|budget|something|less|more|deliver|delivery|max|only|thanks|that|with|also|can|is|must|dont|not)\b|^[₹\d]/
+const prefix =
+  /\b(?:no(?! spice\b| chilli\b| thanks\b)|avoid|without|allergic to|allerg(?:y|ies) to|exclude|free of|bina|nahi|not(?! spicy\b| now\b))\s+(?:any\s+)?/g
+const suffix = new RegExp(
+  ingredient.source + String.raw`\s+(?:free|allergy|allergies|nahi|mat|se allergy|ke bina)\b`,
+  'g',
 )
+function restrictions(text) {
+  const found = []
+  let unknown = false
+  const take = (part) => {
+    const token = ingredient.exec(part)
+    if (!token || token.index !== 0) return 0
+    found.push(token[0])
+    return token[0].length
+  }
+  let result = ''
+  let end = 0
+  for (const match of text.matchAll(prefix)) {
+    if (match.index < end) continue
+    result += text.slice(end, match.index) + ' '
+    end = match.index + match[0].length
+    const first = take(text.slice(end))
+    if (!first) unknown = true
+    end += first
+    while (first && end < text.length) {
+      const separator = listJoin.exec(text.slice(end))
+      if (!separator || separator.index !== 0) break
+      const rest = text.slice(end + separator[0].length)
+      const length = take(rest)
+      if (!length) {
+        if (rest && !nextClause.test(rest)) unknown = true
+        break
+      }
+      end += separator[0].length + length
+    }
+  }
+  result = (result + text.slice(end)).replace(suffix, (part) => {
+    take(part)
+    return ' '
+  })
+  if (/\beggless\b/.test(result)) {
+    found.push('egg')
+    result = result.replace(/\beggless\b/g, ' ')
+  }
+  unknown ||= /\b(allergy|allergic|allergies|without|avoid|free of|free|bina)\b/.test(result)
+  return { sub: result, found: [...new Set(found)], unknown }
+}
+
 const numbers = {
   one: 1,
-  a: 1,
   two: 2,
   three: 3,
   four: 4,
@@ -69,15 +113,42 @@ const numbers = {
   ek: 1,
   do: 2,
   teen: 3,
-  doosra: 2,
+  chaar: 4,
+  paanch: 5,
 }
 export function amount(s) {
   const m = s.match(
-    /(?:make (?:that|it)|quantity|change (?:it )?to|set (?:it )?to|^|add|order|give me|get me|bring me|i want|i need|mujhe|for|x)\s*(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|ek|teen|do)\b(?!\s*(?:minutes?|mins?|rupees|rs|baje))/,
+    /(?:\b(?:make (?:that|it)|quantity|change (?:it )?to|set (?:it )?to|add|order|give me|get(?: me)?|bring me|i want|i need|mujhe|for|show(?: me)?|compare|please|x)\s*|^)(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|ek|teen|do|chaar|paanch)\b(?!\s*(?:minutes?|mins?|m\b|hours?|hrs?|rupees|rs|rupaye|baje|se kam|tak|ke andar|stars?|options?|choices?))/,
   )
-  if (m) return numbers[m[1]] || Number(m[1])
+  if (m) return numbers[m[1]] ?? Number(m[1])
   if (/\bdouble\b/.test(s)) return 2
 }
+
+// Evaluate all independently stated caps. A price cannot borrow a time value.
+function limits(text) {
+  const times = [],
+    prices = []
+  const money = text.replace(
+    /\b(?:(under|less than|below)\s+)?(\d+(?:\.\d+)?)\s*(minutes?|mins?|m|hours?|hrs?)\b/g,
+    (_, strict, n, unit) => {
+      const value = Number(n) * (unit.startsWith('h') ? 60 : 1)
+      times.push(strict ? Math.ceil(value) - 1 : Math.floor(value))
+      return ' '
+    },
+  )
+  if (/half an hour|aadhe ghante/.test(text)) times.push(30)
+  for (const m of money.matchAll(
+    /(?:\b(under|below|less than|cheaper than)|\b(?:budget(?: of| is)?|max(?:imum)?|at most|within|up to|upto|only)|(?=₹|rs\.?|inr))\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(se kam)?|(\d+(?:\.\d+)?)\s*(?:rupees|rs\b|bucks|rupaye|rupay|ke andar|se kam|tak)/g,
+  )) {
+    const value = Number(m[2] || m[4])
+    prices.push(m[1] || /se kam/.test(m[0]) ? Math.ceil(value) - 1 : Math.floor(value))
+  }
+  return {
+    budget: prices.length ? Math.min(...prices) : undefined,
+    eta: times.length ? Math.min(...times) : /\b(quick|fast|jaldi|asap)\b/.test(text) ? 25 : undefined,
+  }
+}
+
 export function understand(raw) {
   const s = norm(raw)
     .replace(/[?!.,]+$/g, '')
@@ -87,35 +158,14 @@ export function understand(raw) {
     .replace(/dosas?\b/g, 'dosa')
     .replace(/idlis?\b/g, 'idli')
     .replace(/\bpanir\b/g, 'paneer')
-  const found = [],
-    sub = s.replace(avoided, (match, a, b) => {
-      if (/^(and |, )/i.test(match) && !found.length) return match
-      found.push(a || b)
-      return ' '
-    })
-  const money = s.replace(/(\d+)\s*(minutes?|mins?|min|minute|m\b)/g, '')
-  const strict = money.match(/\b(?:under|below|less than|cheaper than)\s*(?:₹|rs\.?|inr)?\s*(\d+)/)
-  const other = money.match(
-    /(?:₹|rs\.?|inr|budget(?: of| is)?|max(?:imum)?|at most|within|up to|upto|only)\s*(?:₹|rs\.?)?\s*(\d+)|(\d+)\s*(?:rupees|rs\b|bucks|ke andar|se kam|tak)/,
-  )
-  const budget = strict
-    ? +strict[1] - 1
-    : other
-      ? +(other[1] || other[2]) - Number(/se kam/.test(money))
-      : undefined
-  const mins = s.match(/(\d+)\s*(?:minutes?|mins?|m\b)/)
-  const eta = mins
-    ? +mins[1] - Number(/(?:under|less than)\s+\d+\s*(?:min|m\b)/.test(s))
-    : /half an hour|aadhe ghante/.test(s)
-      ? 30
-      : /\b(quick|fast|jaldi|asap)\b/.test(s)
-        ? 25
-        : undefined
+
+  const { sub, found, unknown } = restrictions(s)
+  const { budget, eta } = limits(s)
   const diet = /\bjain\b/.test(sub)
     ? 'jain'
     : /\beggetarian\b/.test(sub)
       ? 'eggetarian'
-      : /\b(non ?veg|nonvegetarian)\b/.test(sub)
+      : /\b(non ?veg(?:etarian)?)\b/.test(sub)
         ? 'nonveg'
         : /\b(vegetarian|veg|shakahari|veggie only)\b/.test(sub)
           ? 'veg'
@@ -133,12 +183,19 @@ export function understand(raw) {
   const unknownRestaurant = named && !restaurant ? named : undefined
   const restOfText = restaurant ? sub.replace(norm(restaurant.name), ' ') : sub
   const hot = !mild && /\b(spicy|hot|teekha|tikha|chatpata|spice|teekhi|tikhi)\b/.test(restOfText)
-  const food = ' ' + simplify(restOfText.replace(/\b(?:non ?veg|eggetarian|vegetarian)\b/g, ' ')) + ' '
+  const food =
+    ' ' + simplify(restOfText.replace(/\b(?:non ?veg(?:etarian)?|eggetarian|vegetarian)\b/g, ' ')) + ' '
   const has = (k) => food.includes(' ' + k + ' ')
   const cuisine =
     cuisines.find((k) => k !== 'biryani' && has(k)) ||
     (/\b(desserts?|sweet|meetha|mithai)\b/.test(food) ? 'desserts' : undefined)
   const query = names.find(has)
+  // Ignore connectors inside ingredient lists and the restaurant name.
+  const alternatives = /\bor\b/.test(restOfText)
+  const multiple =
+    food
+      .split(/\b(?:and|aur|plus)\b/)
+      .filter((part) => names.some((name) => part.includes(' ' + name + ' '))).length > 1
   const rankedCuisine = query ? predict(model, query) : null
   const suggestion = query || cuisine || restaurant ? null : spelling(food)
   const unsupportedFood =
@@ -149,7 +206,7 @@ export function understand(raw) {
     /(?:rated|rating(?: of)?|at least)\s*(\d(?:\.\d)?)|(\d(?:\.\d)?)\s*(?:\+|stars?)/,
   )
   const browse =
-    /\b(show|list|recommend|suggest|options|menu|choices|find|dikhao|available|restaurants?|kya milega)\b/.test(
+    /\b(compare|show|list|recommend|suggest|options|menu|choices|find|dikhao|available|restaurants?|kya milega)\b/.test(
       s,
     )
   const filters = { diet, exclude_allergens: found, budget, max_eta_minutes: eta }
@@ -165,6 +222,10 @@ export function understand(raw) {
   return {
     s,
     filters,
+    unknownRestriction: unknown,
+    compare: /\bcompare\b/.test(s),
+    alternatives,
+    multiple,
     search,
     query,
     restaurant: restaurant?.name,
@@ -174,7 +235,7 @@ export function understand(raw) {
     unsupportedFood,
     light: /\b(light|halka)\b/.test(s),
     browse,
-    quantity: amount(s),
+    quantity: /(?:^|\s)[−-]\s*\d/.test(raw) ? -1 : amount(s),
     meaningful: !!(
       query ||
       restaurant ||
